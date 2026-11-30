@@ -4449,6 +4449,13 @@ Demande utilisateur après test manuel : la tuile n'affiche plus le `groupId`, u
 - `FiltreDependanceUtils.extraireArtefact` (fonction pure) : segment suivant le dernier `:` de la référence, référence entière sinon (paquet npm, y compris à portée `@scope/nom`, référence `java`). Tests unitaires ajoutés.
 - `obsolescence.component.ts` : type local `DependanceTuile` (`reference`, `artefact`, `version`) pour les couples de la tuile ; la référence complète est conservée pour l'unicité du suivi `@for`. Gabarit : `artefact:version` sans espace parasite.
 - Tests Jest du composant et parcours E2E alignés ; RG-068 (`05_reglesGestion.md`), US-068 (`04_casUsage.md`) et `09_maquettes.md` mis à jour.
-- Limite assumée, à valider par un humain : deux dépendances de `groupId` distincts partageant `artifactId` et version apparaissent sur la tuile sous deux lignes identiques, distinguables seulement dans l'infobulle.
+- Décisions arbitraires et limites assumées, à valider par un humain :
+  - deux dépendances de `groupId` distincts partageant `artifactId` et version apparaissent sur la tuile sous deux lignes identiques, distinguables seulement dans l'infobulle ;
+  - le tri reste celui de RG-068 (référence complète puis version) : le `groupId` n'étant plus affiché, les `artifactId` d'une tuile peuvent apparaître hors ordre alphabétique (ex. `zz-lib` de `com.a` avant `aa-lib` de `org.b`) ;
+  - `extraireArtefact` est placée dans `FiltreDependanceUtils` (Moteur de jugement) par cohésion avec le filtre, bien qu'elle relève de la mise en forme d'un libellé plutôt que d'un jugement.
 
 Vérifications : Jest ciblé — 86 tests, 0 échec ; `npm run typecheck`, ESLint et Prettier propres ; `npm run test:e2e` — parcours complet passé.
+
+Relecture isolée (sous-agent dédié) : aucune anomalie bloquante ni majeure ; huit constats mineurs. Corrigés : commentaire d'en-tête du composant et titre d'un test restés sur l'ancien affichage, `13_conceptionDetaillee.md` complété de `extraireArtefact`, note de renvoi dans `plan_23`, guide utilisateur précisé (forme courte sur la tuile), décisions arbitraires ci-dessus complétées (tri apparent, placement de la fonction) et présente demande de validation. Le tri apparent est conservé en l'état comme limite assumée.
+
+**Validation humaine explicite de cet ajustement requise**, notamment sur les décisions arbitraires ci-dessus.

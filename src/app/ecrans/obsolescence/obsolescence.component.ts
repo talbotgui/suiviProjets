@@ -39,8 +39,8 @@
 // Évolution plan_23 (US-068, RG-068) : filtre textuel par motif de référence de dépendance (inclusion simple, ou
 // glob ancré si le motif contient `*`, insensible à la casse et aux accents, `FiltreDependanceUtils`). Motif actif :
 // seuls les projets dont l'audit retenu porte une dépendance correspondante sont affichés, chaque tuile listant les
-// couples `référence version` correspondants (au plus {@link NOMBRE_MAX_DEPENDANCES_TUILE}, liste complète en
-// infobulle) et la modale mettant en évidence les lignes correspondantes. Barres de catégorie inchangées. Donnée
+// couples correspondants sous la forme `artifactId:version`, sans groupId (au plus
+// {@link NOMBRE_MAX_DEPENDANCES_TUILE}, liste complète des références `référence version` en infobulle) et la modale mettant en évidence les lignes correspondantes. Barres de catégorie inchangées. Donnée
 // locale transitoire, jamais persistée dans une vue enregistrée (RG-027), comme le Top 10.
 import {
   Component,

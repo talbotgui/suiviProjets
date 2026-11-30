@@ -1184,7 +1184,7 @@ describe('SqmObsolescenceComponent', () => {
       expect(fixture.componentInstance.total()).toBe(1);
     });
 
-    it('liste sur la tuile les couples « référence version » correspondants, triés, et rappelle le motif dans le bandeau', () => {
+    it('liste sur la tuile les couples « artifactId:version » correspondants, triés, et rappelle le motif dans le bandeau', () => {
       const fixture = creer(racineDependances());
       saisir(fixture, ' org.springframework:spring-* ');
 
