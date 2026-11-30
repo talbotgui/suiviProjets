@@ -103,7 +103,7 @@
   min-height: 2.6em;
 }
 
-// US-068/RG-068 : couples « référence version » correspondant au filtre de dépendance ; une référence longue est
+// US-068/RG-068 : couples « artifactId:version » correspondant au filtre de dépendance ; une référence longue est
 // tronquée par une ellipse (liste complète dans l'infobulle de la tuile), sans élargir la grille.
 .obsolescence__dependances {
   min-width: 0;

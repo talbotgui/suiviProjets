@@ -734,15 +734,13 @@ test('parcours complet — tous les écrans de l’application', async ({ page }
 
     // US-068/RG-068 : filtre par motif de dépendance. Le constat de repli du bouchon porte
     // `org.exemple:lib-e2e 1.0.0` sur chaque projet audité du parcours : le motif glob la retrouve et la tuile
-    // restitue sa version ; un motif sans correspondance vide la grille avec un message dédié.
+    // restitue `artifactId:version` (sans groupId, réservé à l'infobulle) ; un motif sans correspondance vide la grille avec un message dédié.
     const champDependance = page.locator('#obsolescence-filtre-dependance');
     await champDependance.fill('org.exemple:*');
     await expect(page.locator('.obsolescence__mention-dependance')).toContainText(
       '« org.exemple:* »',
     );
-    await expect(premiereTuile.locator('.obsolescence__dependance')).toContainText(
-      'org.exemple:lib-e2e 1.0.0',
-    );
+    await expect(premiereTuile.locator('.obsolescence__dependance')).toHaveText('lib-e2e:1.0.0');
     await champDependance.fill('dependance-introuvable-e2e');
     await expect(page.locator('.obsolescence__tuile')).toHaveCount(0);
     await expect(page.locator('.obsolescence__vide')).toContainText(

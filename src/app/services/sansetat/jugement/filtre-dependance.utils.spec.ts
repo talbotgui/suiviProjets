@@ -110,4 +110,22 @@ describe('FiltreDependanceUtils', () => {
       ).toEqual([{ reference: 'rxjs', version: '^7.8.1' }]);
     });
   });
+
+  describe('extraireArtefact', () => {
+    it('retient l’artifactId d’une référence Maven ou Gradle `groupId:artifactId`', () => {
+      expect(FiltreDependanceUtils.extraireArtefact('org.springframework:spring-core')).toBe(
+        'spring-core',
+      );
+    });
+
+    it('conserve entière une référence sans `:` (npm, npm à portée, java)', () => {
+      expect(FiltreDependanceUtils.extraireArtefact('rxjs')).toBe('rxjs');
+      expect(FiltreDependanceUtils.extraireArtefact('@angular/core')).toBe('@angular/core');
+      expect(FiltreDependanceUtils.extraireArtefact('java')).toBe('java');
+    });
+
+    it('retient le segment suivant le dernier `:` d’une référence à plusieurs `:`', () => {
+      expect(FiltreDependanceUtils.extraireArtefact('a:b:c')).toBe('c');
+    });
+  });
 });

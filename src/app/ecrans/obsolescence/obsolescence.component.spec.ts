@@ -1190,16 +1190,25 @@ describe('SqmObsolescenceComponent', () => {
 
       const tuile = fixture.componentInstance.tuiles()[0];
       expect(tuile.dependancesCorrespondantes).toEqual([
-        { reference: 'org.springframework:spring-core', version: '5.0.0' },
-        { reference: 'org.springframework:spring-core', version: '6.0.0' },
-        { reference: 'org.springframework:spring-web', version: '5.0.0' },
+        {
+          reference: 'org.springframework:spring-core',
+          artefact: 'spring-core',
+          version: '5.0.0',
+        },
+        {
+          reference: 'org.springframework:spring-core',
+          artefact: 'spring-core',
+          version: '6.0.0',
+        },
+        { reference: 'org.springframework:spring-web', artefact: 'spring-web', version: '5.0.0' },
       ]);
       expect(tuile.nombreDependancesMasquees).toBe(0);
       const element = DomTestUtils.obtenirElementNatif(fixture);
       const lignes = element.querySelectorAll('.obsolescence__tuile .obsolescence__dependance');
       expect(lignes).toHaveLength(3);
-      expect(lignes[0].textContent).toContain('org.springframework:spring-core');
-      expect(lignes[0].textContent).toContain('5.0.0');
+      // La tuile n'affiche que `artifactId:version`, le groupId restant réservé à l'infobulle.
+      expect(lignes[0].textContent?.trim()).toBe('spring-core:5.0.0');
+      expect(tuile.infobulle).toContain('  org.springframework:spring-core 5.0.0');
       expect(element.querySelector('.obsolescence__mention-dependance')?.textContent).toContain(
         '« org.springframework:spring-* »',
       );
@@ -1272,7 +1281,7 @@ describe('SqmObsolescenceComponent', () => {
       fixture.componentInstance.onChangerDate('2026-04-01');
       fixture.detectChanges();
       expect(fixture.componentInstance.tuiles()[0].dependancesCorrespondantes).toEqual([
-        { reference: 'log4j:log4j', version: '1.2.17' },
+        { reference: 'log4j:log4j', artefact: 'log4j', version: '1.2.17' },
       ]);
     });
 
@@ -1323,7 +1332,7 @@ describe('SqmObsolescenceComponent', () => {
       // Alpha : exec 4 + fmkBack 1 = 5 ; Beta : exec 10 -> Beta en tête.
       expect(composant.tuiles().map((t) => t.nomProjet)).toEqual(['Beta', 'Alpha']);
       expect(composant.tuiles()[0].dependancesCorrespondantes).toEqual([
-        { reference: 'java', version: '11' },
+        { reference: 'java', artefact: 'java', version: '11' },
       ]);
     });
 

@@ -4441,3 +4441,14 @@ Relecture du code et de la documentation contre RG-068, plan_23 et les normes, p
 Après ces corrections : Jest ciblé — 83 tests, 0 échec, `filtre-dependance.utils.ts` à 100 % ; `npm run typecheck`, ESLint et Prettier propres ; `npm run test:e2e` — parcours complet passé.
 
 **Validation humaine explicite de cette étape requise**, notamment sur les décisions arbitraires et les points 7 et 8 ci-dessus. Aucun commit n'a été effectué.
+
+### Ajustement post-validation du 2026-11-30 : libellé court sur la tuile
+
+Demande utilisateur après test manuel : la tuile n'affiche plus le `groupId`, uniquement `artifactId:version` ; l'infobulle, jugée satisfaisante, conserve les références complètes (`référence version`). Développement assisté par l'IA (Claude Code).
+
+- `FiltreDependanceUtils.extraireArtefact` (fonction pure) : segment suivant le dernier `:` de la référence, référence entière sinon (paquet npm, y compris à portée `@scope/nom`, référence `java`). Tests unitaires ajoutés.
+- `obsolescence.component.ts` : type local `DependanceTuile` (`reference`, `artefact`, `version`) pour les couples de la tuile ; la référence complète est conservée pour l'unicité du suivi `@for`. Gabarit : `artefact:version` sans espace parasite.
+- Tests Jest du composant et parcours E2E alignés ; RG-068 (`05_reglesGestion.md`), US-068 (`04_casUsage.md`) et `09_maquettes.md` mis à jour.
+- Limite assumée, à valider par un humain : deux dépendances de `groupId` distincts partageant `artifactId` et version apparaissent sur la tuile sous deux lignes identiques, distinguables seulement dans l'infobulle.
+
+Vérifications : Jest ciblé — 86 tests, 0 échec ; `npm run typecheck`, ESLint et Prettier propres ; `npm run test:e2e` — parcours complet passé.

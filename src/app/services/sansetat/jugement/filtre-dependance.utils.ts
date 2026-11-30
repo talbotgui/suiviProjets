@@ -73,6 +73,18 @@ export class FiltreDependanceUtils {
   }
 
   /**
+   * Extrait le libellé court d'une référence de dépendance pour l'affichage sur la tuile de l'écran Obsolescence
+   * (US-068, RG-068) : segment situé après le dernier `:` (l'`artifactId` d'une référence Maven ou Gradle
+   * `groupId:artifactId`), ou la référence entière si elle n'en contient aucun (paquet npm, y compris à portée
+   * `@scope/nom`, référence `java`). L'infobulle conserve la référence complète.
+   * @param reference - Référence de la dépendance constatée.
+   * @returns Le libellé court de la référence.
+   */
+  public static extraireArtefact(reference: string): string {
+    return reference.slice(reference.lastIndexOf(':') + 1);
+  }
+
+  /**
    * Sélectionne les couples `référence version` d'une liste de dépendances correspondant à un motif déjà normalisé
    * (RG-068) : couples identiques dédoublonnés (même coordonnée déclarée dans plusieurs manifestes à la même
    * version), tri par référence puis par version (comparaison relationnelle brute sur les points de code, pour un

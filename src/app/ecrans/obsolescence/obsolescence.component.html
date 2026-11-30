@@ -203,8 +203,8 @@
                 </span>
               }
             </span>
-            <!-- Couples « référence version » correspondant au filtre de dépendance (US-068, RG-068), au plus trois
-                 puis « + N autre(s) » ; liste complète dans l'infobulle de la tuile. -->
+            <!-- Couples « artifactId:version » correspondant au filtre de dépendance (US-068, RG-068), au plus trois
+                 puis « + N autre(s) » ; liste complète, références avec groupId, dans l'infobulle de la tuile. -->
             @if (tuile.dependancesCorrespondantes.length > 0) {
               <span class="obsolescence__dependances d-flex direction-colonne">
                 @for (
@@ -212,9 +212,8 @@
                   track dependance.reference + ' ' + dependance.version
                 ) {
                   <span class="obsolescence__dependance texte-xs police-mono">
-                    <span class="texte-discret">{{ dependance.reference }}</span>
-                    {{ ' ' }}
-                    <span class="poids-demi-gras">{{ dependance.version }}</span>
+                    <span class="texte-discret">{{ dependance.artefact }}:</span
+                    ><span class="poids-demi-gras">{{ dependance.version }}</span>
                   </span>
                 }
                 @if (tuile.nombreDependancesMasquees > 0) {

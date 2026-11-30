@@ -219,13 +219,26 @@ interface TuileObsolescence {
   /** Mode(s) d'authentification détecté(s) (RG-067), recopié(s) de la ligne source. */
   readonly modeAuthentification: DetectionAuthentification | undefined;
   /**
-   * Couples `référence version` correspondant au filtre de dépendance (US-068, RG-068), limités à
+   * Couples correspondant au filtre de dépendance (US-068, RG-068), affichés `artifactId:version`, limités à
    * {@link NOMBRE_MAX_DEPENDANCES_TUILE} ; liste vide si le filtre est inactif.
    */
-  readonly dependancesCorrespondantes: readonly DependanceCorrespondante[];
+  readonly dependancesCorrespondantes: readonly DependanceTuile[];
   /** Nombre de couples correspondants non listés sur la tuile (mention « + N autre(s) »), `0` sinon. */
   readonly nombreDependancesMasquees: number;
   readonly mesures: readonly MesureCategorie[];
+}
+
+/**
+ * Dépendance correspondant au filtre, telle qu'affichée sur une tuile (US-068, RG-068) : libellé court
+ * `artifactId:version`, la référence complète (`groupId` compris) restant réservée à l'infobulle.
+ */
+interface DependanceTuile {
+  /** Référence complète, conservée pour l'unicité du suivi `@for` (deux `groupId` peuvent partager un `artifactId`). */
+  readonly reference: string;
+  /** Libellé court de la référence (`FiltreDependanceUtils.extraireArtefact`). */
+  readonly artefact: string;
+  /** Version constatée brute. */
+  readonly version: string;
 }
 
 /** Couple de bornes d'un filtre par catégorie. */
@@ -774,10 +787,13 @@ export class SqmObsolescenceComponent {
         langagesPrincipaux: ligne.langagesPrincipaux,
         modeAuthentification: ligne.modeAuthentification,
         enStase: ligne.enStase,
-        dependancesCorrespondantes: dependancesCorrespondantes.slice(
-          0,
-          NOMBRE_MAX_DEPENDANCES_TUILE,
-        ),
+        dependancesCorrespondantes: dependancesCorrespondantes
+          .slice(0, NOMBRE_MAX_DEPENDANCES_TUILE)
+          .map((dependance) => ({
+            reference: dependance.reference,
+            artefact: FiltreDependanceUtils.extraireArtefact(dependance.reference),
+            version: dependance.version,
+          })),
         nombreDependancesMasquees: Math.max(
           0,
           dependancesCorrespondantes.length - NOMBRE_MAX_DEPENDANCES_TUILE,
