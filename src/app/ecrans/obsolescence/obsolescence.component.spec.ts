@@ -1109,6 +1109,270 @@ describe('SqmObsolescenceComponent', () => {
     });
   });
 
+  describe('filtre par motif de dépendance (US-068, RG-068, plan_23)', () => {
+    /**
+     * Racine à trois projets : `Alpha` (spring-core 5.0.0 et 6.0.0 dans deux manifestes, spring-web 5.0.0, java 17),
+     * `Beta` (java 11 seul), `Gamma` (jamais audité).
+     * @returns La racine de test.
+     */
+    function racineDependances(): DonneesRacine {
+      return DonneesDeTest.racine([
+        DonneesDeTest.groupe('g1', 'Groupe 1', 'p1', 'Alpha', [
+          DonneesDeTest.audit('2026-06-01', [
+            {
+              reference: 'org.springframework:spring-core',
+              version: '6.0.0',
+              manifeste: 'b/pom.xml',
+            },
+            {
+              reference: 'org.springframework:spring-core',
+              version: '5.0.0',
+              manifeste: 'a/pom.xml',
+            },
+            {
+              reference: 'org.springframework:spring-web',
+              version: '5.0.0',
+              manifeste: 'a/pom.xml',
+            },
+            { reference: 'java', version: '17', manifeste: 'pom.xml' },
+          ]),
+        ]),
+        DonneesDeTest.groupe('g2', 'Groupe 2', 'p2', 'Beta', [
+          DonneesDeTest.audit('2026-06-01', [
+            { reference: 'java', version: '11', manifeste: 'pom.xml' },
+          ]),
+        ]),
+        DonneesDeTest.groupe('g3', 'Groupe 3', 'p3', 'Gamma', []),
+      ]);
+    }
+
+    /**
+     * Saisit un motif dans le champ de filtre de dépendance, comme l'utilisateur.
+     * @param fixture - Fixture du composant.
+     * @param motif - Motif saisi.
+     */
+    function saisir(fixture: ComponentFixture<SqmObsolescenceComponent>, motif: string): void {
+      const champ = DomTestUtils.obtenirElementNatif(fixture).querySelector(
+        '#obsolescence-filtre-dependance',
+      );
+      if (!(champ instanceof HTMLInputElement)) {
+        throw new Error('Champ de filtre de dépendance introuvable');
+      }
+      champ.value = motif;
+      champ.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    }
+
+    it('est inactif par défaut : tous les projets sont affichés, sans liste de dépendances', () => {
+      const fixture = creer(racineDependances());
+      const composant = fixture.componentInstance;
+      expect(composant.motifDependance()).toBeNull();
+      expect(composant.total()).toBe(3);
+      expect(
+        DomTestUtils.obtenirElementNatif(fixture).querySelector('.obsolescence__dependances'),
+      ).toBeNull();
+      expect(composant.tuiles().every((t) => t.dependancesCorrespondantes.length === 0)).toBe(true);
+    });
+
+    it('ne conserve que les projets portant une dépendance correspondante, projet jamais audité exclu', () => {
+      const fixture = creer(racineDependances());
+      saisir(fixture, 'java');
+      expect(fixture.componentInstance.tuiles().map((t) => t.nomProjet)).toEqual(['Alpha', 'Beta']);
+
+      saisir(fixture, 'Spring');
+      expect(fixture.componentInstance.tuiles().map((t) => t.nomProjet)).toEqual(['Alpha']);
+      expect(fixture.componentInstance.total()).toBe(1);
+    });
+
+    it('liste sur la tuile les couples « référence version » correspondants, triés, et rappelle le motif dans le bandeau', () => {
+      const fixture = creer(racineDependances());
+      saisir(fixture, ' org.springframework:spring-* ');
+
+      const tuile = fixture.componentInstance.tuiles()[0];
+      expect(tuile.dependancesCorrespondantes).toEqual([
+        { reference: 'org.springframework:spring-core', version: '5.0.0' },
+        { reference: 'org.springframework:spring-core', version: '6.0.0' },
+        { reference: 'org.springframework:spring-web', version: '5.0.0' },
+      ]);
+      expect(tuile.nombreDependancesMasquees).toBe(0);
+      const element = DomTestUtils.obtenirElementNatif(fixture);
+      const lignes = element.querySelectorAll('.obsolescence__tuile .obsolescence__dependance');
+      expect(lignes).toHaveLength(3);
+      expect(lignes[0].textContent).toContain('org.springframework:spring-core');
+      expect(lignes[0].textContent).toContain('5.0.0');
+      expect(element.querySelector('.obsolescence__mention-dependance')?.textContent).toContain(
+        '« org.springframework:spring-* »',
+      );
+    });
+
+    it('limite la liste de la tuile à trois couples, mentionne le reste et complète l’infobulle', () => {
+      const fixture = creer(racineDependances());
+      saisir(fixture, 'a');
+
+      const tuile = fixture.componentInstance.tuiles().find((t) => t.nomProjet === 'Alpha');
+      expect(tuile?.dependancesCorrespondantes).toHaveLength(3);
+      expect(tuile?.nombreDependancesMasquees).toBe(1);
+      expect(tuile?.infobulle).toContain('Dépendances correspondantes :');
+      expect(tuile?.infobulle).toContain('  java 17');
+      expect(tuile?.infobulle).toContain('  org.springframework:spring-web 5.0.0');
+      expect(
+        DomTestUtils.obtenirElementNatif(fixture).querySelector(
+          '.obsolescence__dependances-masquees',
+        )?.textContent,
+      ).toContain('+ 1 autre(s)');
+    });
+
+    it('laisse les barres de catégorie et la valeur maximale inchangées (RG-051)', () => {
+      const fixture = creer(racineDependances());
+      saisir(fixture, 'spring-web');
+
+      const tuile = fixture.componentInstance.tuiles()[0];
+      expect(tuile.mesures.find((m) => m.categorieId === 'cat-exec')?.valeur).toBe(4);
+      expect(tuile.mesures.find((m) => m.categorieId === 'cat-exec')?.valeurMax).toBe(10);
+      expect(fixture.componentInstance.medianeParCategorie().get('cat-exec')).toBe(4);
+    });
+
+    it('affiche un message dédié quand aucun projet ne porte de dépendance correspondante', () => {
+      const fixture = creer(racineDependances());
+      saisir(fixture, 'log4j');
+
+      expect(fixture.componentInstance.total()).toBe(0);
+      expect(DomTestUtils.obtenirElementNatif(fixture).textContent).toContain(
+        'Aucun projet ne comporte de dépendance correspondant à « log4j ».',
+      );
+    });
+
+    it('conserve le message générique quand la dépendance existe mais que les projets la portant sont écartés par un autre filtre', () => {
+      const fixture = creer(racineDependances());
+      saisir(fixture, 'spring');
+      fixture.componentInstance.onSelectionGroupeProjet({ groupeId: 'g2', projetIds: null });
+      fixture.detectChanges();
+
+      const texte = DomTestUtils.obtenirElementNatif(fixture).textContent;
+      expect(fixture.componentInstance.total()).toBe(0);
+      expect(texte).toContain('Aucun projet ne correspond aux filtres.');
+      expect(texte).not.toContain('Aucun projet ne comporte de dépendance');
+    });
+
+    it('examine les dépendances de l’audit retenu à la date du filtre', () => {
+      const racine = DonneesDeTest.racine([
+        DonneesDeTest.groupe('g1', 'Groupe 1', 'p1', 'Alpha', [
+          DonneesDeTest.audit('2026-03-01', [
+            { reference: 'log4j:log4j', version: '1.2.17', manifeste: 'pom.xml' },
+          ]),
+          DonneesDeTest.audit('2026-06-01', [
+            { reference: 'java', version: '17', manifeste: 'pom.xml' },
+          ]),
+        ]),
+      ]);
+      const fixture = creer(racine);
+      saisir(fixture, 'log4j');
+      expect(fixture.componentInstance.total()).toBe(0);
+
+      fixture.componentInstance.onChangerDate('2026-04-01');
+      fixture.detectChanges();
+      expect(fixture.componentInstance.tuiles()[0].dependancesCorrespondantes).toEqual([
+        { reference: 'log4j:log4j', version: '1.2.17' },
+      ]);
+    });
+
+    it('se combine en ET avec les bornes min/max et fait suivre la médiane au sous-ensemble affiché', () => {
+      const fixture = creer(racineDependances());
+      const composant = fixture.componentInstance;
+      saisir(fixture, 'java');
+      // Alpha exec 4, Beta exec 10 -> médiane 7 sur les deux projets affichés.
+      expect(composant.medianeParCategorie().get('cat-exec')).toBe(7);
+
+      composant.onChangerBorne('cat-exec', 'min', '5');
+      expect(composant.tuiles().map((t) => t.nomProjet)).toEqual(['Beta']);
+      expect(composant.medianeParCategorie().get('cat-exec')).toBe(10);
+
+      saisir(fixture, 'spring');
+      expect(composant.total()).toBe(0);
+    });
+
+    it('retient avec le motif « * » tous les projets portant au moins une dépendance', () => {
+      const fixture = creer(racineDependances());
+      saisir(fixture, '*');
+      expect(fixture.componentInstance.tuiles().map((t) => t.nomProjet)).toEqual(['Alpha', 'Beta']);
+    });
+
+    it('redevient inactif quand le motif est vidé ou ne contient que des espaces', () => {
+      const fixture = creer(racineDependances());
+      saisir(fixture, 'log4j');
+      saisir(fixture, '   ');
+
+      expect(fixture.componentInstance.motifDependance()).toBeNull();
+      expect(fixture.componentInstance.total()).toBe(3);
+      expect(
+        DomTestUtils.obtenirElementNatif(fixture).querySelector(
+          '.obsolescence__mention-dependance',
+        ),
+      ).toBeNull();
+    });
+
+    it('se combine en ET avec le filtre groupe/projet mutualisé et précède le Top 10 (RG-053, RG-065)', () => {
+      const fixture = creer(racineDependances());
+      const composant = fixture.componentInstance;
+      saisir(fixture, 'java');
+      composant.onSelectionGroupeProjet({ groupeId: 'g2', projetIds: null });
+      expect(composant.tuiles().map((t) => t.nomProjet)).toEqual(['Beta']);
+
+      composant.onSelectionGroupeProjet({ groupeId: null, projetIds: null });
+      composant.basculerTopDix();
+      // Alpha : exec 4 + fmkBack 1 = 5 ; Beta : exec 10 -> Beta en tête.
+      expect(composant.tuiles().map((t) => t.nomProjet)).toEqual(['Beta', 'Alpha']);
+      expect(composant.tuiles()[0].dependancesCorrespondantes).toEqual([
+        { reference: 'java', version: '11' },
+      ]);
+    });
+
+    it('met en évidence dans la modale les lignes correspondant au motif, sans filtrer le tableau', () => {
+      const fixture = creer(racineDependances());
+      saisir(fixture, 'spring-web');
+      poserParametreProjet(fixture, 'p1');
+
+      const lignes = fixture.componentInstance.detailProjetSelectionne()?.lignes ?? [];
+      expect(lignes).toHaveLength(4);
+      expect(
+        lignes.filter((ligne) => ligne.correspondMotif).map((ligne) => ligne.reference),
+      ).toEqual(['org.springframework:spring-web']);
+      expect(
+        DomTestUtils.obtenirElementNatif(fixture).querySelectorAll(
+          '.obsolescence-detail__correspondance',
+        ),
+      ).toHaveLength(1);
+    });
+
+    it('ne met aucune ligne en évidence dans la modale quand le filtre est inactif', () => {
+      const fixture = creer(racineDependances());
+      poserParametreProjet(fixture, 'p1');
+      expect(
+        fixture.componentInstance.detailProjetSelectionne()?.lignes.some((l) => l.correspondMotif),
+      ).toBe(false);
+    });
+
+    it('n’est jamais enregistré dans une vue (filtres limités à groupe/projet, RG-027)', async () => {
+      const racine = racineDependances();
+      const fixture = creer(racine);
+      TestBed.inject(EtatSessionService).ouvrirFichier('/tmp/donnees-test.sqm');
+      jest.mocked(invoke).mockResolvedValue(racine);
+      saisir(fixture, 'java');
+
+      await fixture.componentInstance.enregistrerVue({
+        id: undefined,
+        nom: 'Vue',
+        parDefaut: false,
+        motDePasse: 'mot-de-passe',
+      });
+
+      expect(invoke).toHaveBeenCalledWith(
+        'definir_vue',
+        expect.objectContaining({ filtres: { groupeId: null, projetIds: null } }),
+      );
+    });
+  });
+
   describe('vues enregistrées (US-028, RG-027 amendée, plan_16 incrément 3)', () => {
     it('applique la sélection groupe/projet portée par une vue choisie', () => {
       const composant = creer(DonneesDeTest.racine([])).componentInstance;

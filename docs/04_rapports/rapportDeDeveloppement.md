@@ -4394,3 +4394,50 @@ Après ces corrections, les vérifications suivantes passent sans échec :
 - ESLint est propre.
 
 **Validation humaine explicite de cette étape requise**, notamment sur le jeu de règles par défaut, les pictogrammes maison et les écarts de forme listés ci-dessus. Aucun commit n'a été effectué.
+
+## Étape 46 — plan_23 : filtre par motif de dépendance sur l'écran Obsolescence (US-068 / RG-068)
+
+Développement assisté par l'IA (Claude Code). Analyse du besoin validée par l'utilisateur le 2026-11-30, avec quatre arbitrages (options recommandées retenues) : syntaxe inclusion simple ou glob si le motif contient `*`, liste `référence version` sur la tuile, motif non persisté, barres de catégorie inchangées. L'utilisateur a ensuite demandé dans le même échange « Rédige le plan et développe le », interprété comme autorisation d'enchaîner la rédaction de [plan_23_filtreDependanceObsolescence.md](../03_plan/plan_23_filtreDependanceObsolescence.md), ses trois incréments et la mise à jour des documents normatifs, chaque incrément ayant été testé avant le suivant. En cours de développement, l'utilisateur a demandé de documenter la fonctionnalité dans le site documentaire (cf. incrément 3).
+
+**Incrément 1 — Moteur de jugement.** `FiltreDependanceUtils` (`services/sansetat/jugement/filtre-dependance.utils.ts`, fonctions pures) : `normaliserMotif` (espaces retirés, casse et accents repliés, `null` si vide), `correspond` (inclusion simple, ou glob ancré via `ParametresJugementUtils.correspondMotifGlob` si le motif contient `*`, sur la référence normalisée), `selectionner` (couples `référence version` dédoublonnés, triés par clé composite `référence U+0000 version`). Le repli des accents est dupliqué plutôt qu'importé de `IndexRechercheUtils` (`services/avecetat/`), comme dans `ExportImageUtils`. 13 tests unitaires, couverture 100 % (lignes, branches, fonctions) après simplification du comparateur de tri, dont la branche d'égalité était inatteignable après dédoublonnage.
+
+**Incrément 2 — Écran Obsolescence.** `obsolescence.component.ts` :
+- signal `filtreDependance` et `computed` `motifDependance` ;
+- champ `dependances` ajouté à `LigneObsolescence` ;
+- `computed` privé `correspondancesParProjet` (`null` si inactif), consommé par `projetsAffiches` (exclusion des projets sans correspondance, avant les bornes min/max et le Top 10) et par `tuiles` ;
+- champs `dependancesCorrespondantes`, `nombreDependancesMasquees` et infobulle complétée dans `TuileObsolescence` ;
+- champ `correspondMotif` dans `LigneDetailDependance` ;
+- `computed` `messageGrilleVide` remplaçant l'expression ternaire du gabarit.
+
+Gabarit : champ `#obsolescence-filtre-dependance` (type `search`, mis à jour à chaque frappe), mention `.obsolescence__mention-dependance` dans le bandeau, liste `.obsolescence__dependances` sur la tuile (éléments `span`, une liste `ul` n'étant pas un contenu autorisé dans un `button`), classe `.obsolescence-detail__correspondance` dans la modale. 11 tests de composant ajoutés ; parcours E2E (étape 19b) étendu : motif `org.exemple:*`, version restituée sur la tuile, motif sans correspondance et message dédié, effacement.
+
+**Incrément 3 — Documentation.** `04_casUsage.md` (US-068, matrice de couverture), `05_reglesGestion.md` (RG-068, matrice écran → RG, traçabilité RG → US), `08_arborescenceNavigation.md`, `09_maquettes.md`, `13_conceptionDetaillee.md`, `20_guideUtilisateur.md` ; site documentaire : paragraphe dédié dans la section Obsolescence de `guide-utilisateur.md`. La capture `docs/assets/captures/obsolescence.png` n'a pas été régénérée (script local non versionné).
+
+**Décisions arbitraires à valider par un humain** :
+
+- plafond de trois couples par tuile (`NOMBRE_MAX_DEPENDANCES_TUILE`) ;
+- aucune longueur minimale du motif, contrairement à la recherche transversale ;
+- version restituée brute (préfixe `^`/`~` conservé) ;
+- filtrage à chaque frappe, sans temporisation ;
+- libellés : « Dépendance (ex. spring, org.springframework:*) », « Dépendance : « motif » », « Aucun projet ne comporte de dépendance correspondant à « motif ». » ;
+- priorité Should have de US-068.
+- ordre de tri des couples sur les points de code bruts (une référence en majuscules précède une référence en minuscules), relevé en relecture.
+
+**Vérification** : `npm ci` préalable (dépendances absentes de l'environnement) et installation du navigateur Playwright Chromium ; `npm run typecheck` propre ; ESLint et Prettier propres sur les fichiers modifiés ; `npx ng build` propre ; `npx jest --coverage` — **124 suites, 1921 tests, 0 échec**, seuil de branches non atteint sur `facade-commits-membres.service.ts` (50 % pour 80 %), préexistant et non modifié ; `npm run test:e2e` — **parcours complet passé (1,8 min)** ; `mkdocs build` : site construit, avertissements de `plan_23` identiques par nature à ceux des plans 16 à 22 (liens vers `src/`, page hors `nav`). Vérification visuelle interactive sous `npm start` non réalisable dans cet environnement (aucun serveur graphique).
+
+### Relecture isolée (sous-agent dédié, sans accès au raisonnement du Codeur)
+
+Relecture du code et de la documentation contre RG-068, plan_23 et les normes, par lecture directe du code. Le relecteur a rejoué Jest ciblé (79 tests), `typecheck`, ESLint et Prettier. Il n'a relevé **aucune anomalie bloquante**, une majeure et sept mineures, traitées comme suit :
+
+1. Majeure — le message de grille vide affirmait l'absence de la dépendance dès que le motif était actif, même quand les projets la portant étaient écartés par un autre filtre : le message dédié n'est désormais affiché que si aucun projet ne porte de dépendance correspondante, sinon le message générique est conservé (`messageGrilleVide`, RG-068 et plan_23 précisés, test ajouté).
+2. La classe d'expression régulière des marques diacritiques contenait les caractères combinants bruts, invisibles : réécrite en échappements `\u0300-\u036f`.
+3. Le §6 du plan plaçait le champ en tête des filtres complémentaires : aligné sur le code et la maquette (après le filtre de date).
+4. La priorité de US-068 figurait comme acquise dans `04_casUsage.md` : marquée « (à confirmer) ».
+5. Trois combinaisons étaient non testées : elles le sont désormais (audit retenu selon la date, bornes min/max avec évolution de la médiane, motif réduit à `*`).
+6. Tri sensible à la casse : documenté dans le code et ajouté aux décisions arbitraires ci-dessus.
+7. Absence de libellé visible du champ (seuls `aria-label` et placeholder, comme le filtre de date existant) : non corrigé, laissé à l'arbitrage humain.
+8. RG-068 placé après RG-067 dans la table de traçabilité, hors ordre numérique (comme RG-067 avant lui) : non corrigé, sans incidence.
+
+Après ces corrections : Jest ciblé — 83 tests, 0 échec, `filtre-dependance.utils.ts` à 100 % ; `npm run typecheck`, ESLint et Prettier propres ; `npm run test:e2e` — parcours complet passé.
+
+**Validation humaine explicite de cette étape requise**, notamment sur les décisions arbitraires et les points 7 et 8 ci-dessus. Aucun commit n'a été effectué.

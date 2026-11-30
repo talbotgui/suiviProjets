@@ -209,6 +209,8 @@ L'écran d'obsolescence présente une grille de tuiles, une par projet, indiquan
 
 Le bouton « Top 10 », à côté du bouton d'export PNG, restreint la grille aux dix projets cumulant le plus grand retard cumulé, tous catégories confondues (ex æquo au dixième rang tous conservés, la grille pouvant alors afficher un peu plus de dix tuiles) ; les projets déjà à jour n'y figurent jamais. Ce bouton s'applique après les autres filtres et n'est pas mémorisé d'une visite à l'autre.
 
+Le champ « Dépendance » de la barre de filtres répond à la question « quels projets utilisent telle bibliothèque, et dans quelle version ? ». Saisissez une partie du nom de la dépendance (par exemple `log4j` ou `spring`) : seuls les projets qui la déclarent restent affichés, et chaque tuile indique sous son nom la ou les dépendances trouvées avec leur version (trois au plus, la liste complète apparaissant au survol de la tuile). Un astérisque permet de viser plus précisément un ensemble de dépendances : `org.springframework:*` retient toutes celles dont la référence commence par `org.springframework:`. Majuscules et accents sont ignorés. Le détail d'un projet met en évidence les lignes correspondantes. Le filtre se combine avec les autres et avec le « Top 10 », et il est effacé à chaque nouvelle visite de l'écran.
+
 ## Suivre la régularité des poussées : les commits des membres
 
 L'écran « Commits des membres », dans la barre latérale juste après Obsolescence, aide à vérifier que les développeurs d'un groupe poussent leur code régulièrement sur GitLab, et à repérer une inactivité prolongée qui annoncerait un risque de perte de travail non partagé en cas d'absence.

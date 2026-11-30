@@ -18,6 +18,12 @@
   width: 4rem;
 }
 
+// US-068/RG-068 : champ de filtre par motif de dépendance, assez large pour une coordonnée Maven usuelle.
+.obsolescence__champ-dependance {
+  width: 18rem;
+  max-width: 100%;
+}
+
 .obsolescence__panneau {
   padding: 0;
   overflow: hidden;
@@ -97,6 +103,18 @@
   min-height: 2.6em;
 }
 
+// US-068/RG-068 : couples « référence version » correspondant au filtre de dépendance ; une référence longue est
+// tronquée par une ellipse (liste complète dans l'infobulle de la tuile), sans élargir la grille.
+.obsolescence__dependances {
+  min-width: 0;
+}
+
+.obsolescence__dependance {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .obsolescence__vide {
   margin: 0;
 }
@@ -120,4 +138,14 @@
 .obsolescence-detail__java td {
   background-color: var(--sqm-marque-fond-douce);
   font-weight: var(--sqm-poids-demi-gras);
+}
+
+// US-068/RG-068 : ligne de dépendance correspondant au filtre de dépendance actif, mise en évidence sans filtrer le
+// tableau (bordure gauche, distincte du fond de la ligne Java).
+.obsolescence-detail__correspondance td {
+  font-weight: var(--sqm-poids-demi-gras);
+}
+
+.obsolescence-detail__correspondance td:first-child {
+  box-shadow: inset 3px 0 0 var(--sqm-marque-texte);
 }

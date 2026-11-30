@@ -43,6 +43,21 @@
       (change)="onChangerDate(champDate.value)"
     />
 
+    <!-- Filtre par motif de dépendance (US-068, RG-068) : inclusion simple, ou glob ancré si le motif contient
+         « * », insensible à la casse et aux accents ; donnée locale transitoire, jamais dans une vue enregistrée. -->
+    <input
+      #champDependance
+      id="obsolescence-filtre-dependance"
+      type="search"
+      class="champ__controle obsolescence__champ-dependance"
+      aria-label="Filtrer par dépendance (texte contenu dans la référence, ou motif avec *)"
+      placeholder="Dépendance (ex. spring, org.springframework:*)"
+      autocomplete="off"
+      spellcheck="false"
+      [value]="filtreDependance()"
+      (input)="onChangerFiltreDependance(champDependance.value)"
+    />
+
     @for (categorie of categories(); track categorie.id) {
       <fieldset class="obsolescence__filtre-categorie">
         <legend class="texte-xs texte-discret">{{ categorie.libelle }}</legend>
@@ -120,6 +135,11 @@
         }
       </ul>
       <div class="d-flex aligne-centre ecart-3">
+        @if (motifDependance() !== null) {
+          <span class="obsolescence__mention-dependance texte-sm poids-demi-gras texte-marque">
+            Dépendance : « {{ filtreDependance().trim() }} »
+          </span>
+        }
         @if (topDixActif()) {
           <span class="obsolescence__mention-top10 texte-sm poids-demi-gras texte-marque">
             Top 10 — projets les plus en retard, ex æquo inclus
@@ -183,6 +203,27 @@
                 </span>
               }
             </span>
+            <!-- Couples « référence version » correspondant au filtre de dépendance (US-068, RG-068), au plus trois
+                 puis « + N autre(s) » ; liste complète dans l'infobulle de la tuile. -->
+            @if (tuile.dependancesCorrespondantes.length > 0) {
+              <span class="obsolescence__dependances d-flex direction-colonne">
+                @for (
+                  dependance of tuile.dependancesCorrespondantes;
+                  track dependance.reference + ' ' + dependance.version
+                ) {
+                  <span class="obsolescence__dependance texte-xs police-mono">
+                    <span class="texte-discret">{{ dependance.reference }}</span>
+                    {{ ' ' }}
+                    <span class="poids-demi-gras">{{ dependance.version }}</span>
+                  </span>
+                }
+                @if (tuile.nombreDependancesMasquees > 0) {
+                  <span class="obsolescence__dependances-masquees texte-xs texte-discret">
+                    + {{ tuile.nombreDependancesMasquees }} autre(s)
+                  </span>
+                }
+              </span>
+            }
             @for (mesure of tuile.mesures; track mesure.categorieId) {
               <app-barre-mesure
                 [sigle]="mesure.sigle"
@@ -193,13 +234,7 @@
             }
           </button>
         } @empty {
-          <p class="obsolescence__vide texte-discret interieur-4">
-            {{
-              topDixActif()
-                ? 'Aucun projet en retard ne correspond aux filtres.'
-                : 'Aucun projet ne correspond aux filtres.'
-            }}
-          </p>
+          <p class="obsolescence__vide texte-discret interieur-4">{{ messageGrilleVide() }}</p>
         }
       </div>
     }
@@ -266,7 +301,10 @@
                 dep of detail.lignes;
                 track dep.reference + ' ' + dep.version + ' ' + dep.manifeste
               ) {
-                <tr [class.obsolescence-detail__java]="dep.estJava">
+                <tr
+                  [class.obsolescence-detail__java]="dep.estJava"
+                  [class.obsolescence-detail__correspondance]="dep.correspondMotif"
+                >
                   <td class="police-mono">{{ dep.reference }}</td>
                   <td class="police-mono texte-discret">{{ dep.manifeste }}</td>
                   <td>{{ dep.categorie }}</td>

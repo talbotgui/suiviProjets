@@ -35,6 +35,13 @@
 // ou les modes d'authentification détectés à partir des dépendances de l'audit retenu
 // (`ModeAuthentificationUtils.detecter`, règles `referentiels.reglesAuthentification`), ou la mention neutre
 // « aucune authentification détectée » ; rien sans constat `gitlab.dependances`.
+//
+// Évolution plan_23 (US-068, RG-068) : filtre textuel par motif de référence de dépendance (inclusion simple, ou
+// glob ancré si le motif contient `*`, insensible à la casse et aux accents, `FiltreDependanceUtils`). Motif actif :
+// seuls les projets dont l'audit retenu porte une dépendance correspondante sont affichés, chaque tuile listant les
+// couples `référence version` correspondants (au plus {@link NOMBRE_MAX_DEPENDANCES_TUILE}, liste complète en
+// infobulle) et la modale mettant en évidence les lignes correspondantes. Barres de catégorie inchangées. Donnée
+// locale transitoire, jamais persistée dans une vue enregistrée (RG-027), comme le Top 10.
 import {
   Component,
   ElementRef,
@@ -79,6 +86,10 @@ import type {
 } from '../../services/sansetat/jugement/vues-enregistrees.utils';
 import { AgregationThemeFicheProjetUtils } from '../../services/sansetat/jugement/agregation-theme-fiche-projet.utils';
 import { ExportImageUtils } from '../../services/sansetat/jugement/export-image.utils';
+import {
+  FiltreDependanceUtils,
+  type DependanceCorrespondante,
+} from '../../services/sansetat/jugement/filtre-dependance.utils';
 import { LangagesPrincipauxUtils } from '../../services/sansetat/jugement/langages-principaux.utils';
 import type { LangagePrincipal } from '../../services/sansetat/jugement/langages-principaux.utils';
 import {
@@ -96,7 +107,10 @@ import {
   type RegleAuthentification,
   type RegleDependance,
 } from '../../services/sansetat/jugement/parametres-jugement.utils';
-import { StatutObsolescenceUtils } from '../../services/sansetat/jugement/statut-obsolescence.utils';
+import {
+  StatutObsolescenceUtils,
+  type DependanceConstatee,
+} from '../../services/sansetat/jugement/statut-obsolescence.utils';
 import { TriAlphabetiqueUtils } from '../../services/sansetat/jugement/tri-alphabetique.utils';
 
 /**
@@ -136,6 +150,13 @@ type OrigineApplicationVue = 'utilisateur' | 'vueParDefaut';
  */
 const TAILLE_TOP_OBSOLESCENCE = 10;
 
+/**
+ * Nombre maximal de couples `référence version` correspondant au filtre de dépendance listés sur une tuile (US-068,
+ * RG-068) : constante de présentation (décision 6 de plan_23, à valider par un humain), non un seuil de référentiel ;
+ * au-delà, une mention « + N autre(s) » est affichée et la liste complète figure dans l'infobulle.
+ */
+const NOMBRE_MAX_DEPENDANCES_TUILE = 3;
+
 /** Teintes catégorielles (même clarté/saturation) ; cyclées si le référentiel porte davantage de catégories. */
 const PALETTE_CATEGORIES: readonly string[] = [
   'hsl(215 65% 52%)',
@@ -168,6 +189,11 @@ interface LigneObsolescence {
    * aucun constat `gitlab.dependances` n'est disponible.
    */
   readonly modeAuthentification: DetectionAuthentification | undefined;
+  /**
+   * Dépendances constatées de l'audit retenu (fusionnées entre sources), confrontées au filtre de dépendance
+   * (US-068, RG-068) ; liste vide sans audit retenu ou sans constat `gitlab.dependances`.
+   */
+  readonly dependances: readonly DependanceConstatee[];
   /** Texte de l'infobulle native de la tuile, précalculé. */
   readonly infobulle: string;
 }
@@ -192,6 +218,13 @@ interface TuileObsolescence {
   readonly langagesPrincipaux: readonly LangagePrincipal[];
   /** Mode(s) d'authentification détecté(s) (RG-067), recopié(s) de la ligne source. */
   readonly modeAuthentification: DetectionAuthentification | undefined;
+  /**
+   * Couples `référence version` correspondant au filtre de dépendance (US-068, RG-068), limités à
+   * {@link NOMBRE_MAX_DEPENDANCES_TUILE} ; liste vide si le filtre est inactif.
+   */
+  readonly dependancesCorrespondantes: readonly DependanceCorrespondante[];
+  /** Nombre de couples correspondants non listés sur la tuile (mention « + N autre(s) »), `0` sinon. */
+  readonly nombreDependancesMasquees: number;
   readonly mesures: readonly MesureCategorie[];
 }
 
@@ -209,6 +242,8 @@ interface LigneDetailDependance {
   readonly categorie: string;
   readonly retard: string;
   readonly estJava: boolean;
+  /** Vrai si la référence correspond au filtre de dépendance actif (mise en évidence, US-068, RG-068). */
+  readonly correspondMotif: boolean;
 }
 
 /** Contenu de la modale de détail. */
@@ -350,6 +385,17 @@ export class SqmObsolescenceComponent {
    */
   private readonly bornesFiltre: WritableSignal<ReadonlyMap<string, BornesFiltre>> = signal(
     new Map<string, BornesFiltre>(),
+  );
+
+  /**
+   * Motif brut saisi dans le filtre de dépendance (US-068, RG-068) : donnée locale transitoire de l'écran, jamais
+   * persistée dans une vue enregistrée (RG-027), réinitialisée à vide à chaque (re)construction de ce composant.
+   */
+  public readonly filtreDependance: WritableSignal<string> = signal('');
+
+  /** Motif de dépendance normalisé (`FiltreDependanceUtils.normaliserMotif`), `null` si le filtre est inactif. */
+  public readonly motifDependance: Signal<string | null> = computed(() =>
+    FiltreDependanceUtils.normaliserMotif(this.filtreDependance()),
   );
 
   /**
@@ -505,6 +551,7 @@ export class SqmObsolescenceComponent {
           valeurParCategorie,
           langagesPrincipaux,
           modeAuthentification,
+          dependances: themes?.dependances ?? [],
           enStase: projet.enStase,
           infobulle: SqmObsolescenceComponent.construireInfobulle(
             projet.nom,
@@ -615,17 +662,46 @@ export class SqmObsolescenceComponent {
     return max;
   });
 
-  /** Projets affichés après application des filtres (groupe/projet partagés + min/max par catégorie, en ET). */
+  /**
+   * Couples `référence version` correspondant au filtre de dépendance, par identifiant de projet (US-068, RG-068),
+   * tous projets confondus ; `null` si le filtre est inactif. Précalculé une fois par changement de motif ou de
+   * données, jamais depuis le gabarit.
+   */
+  private readonly correspondancesParProjet: Signal<ReadonlyMap<
+    string,
+    readonly DependanceCorrespondante[]
+  > | null> = computed(() => {
+    const motif = this.motifDependance();
+    if (motif === null) {
+      return null;
+    }
+    return new Map(
+      this.lignesTousProjets().map((ligne) => [
+        ligne.projetId,
+        FiltreDependanceUtils.selectionner(ligne.dependances, motif),
+      ]),
+    );
+  });
+
+  /**
+   * Projets affichés après application des filtres (groupe/projet partagés, dépendance, min/max par catégorie, en
+   * ET).
+   */
   public readonly projetsAffiches: Signal<readonly LigneObsolescence[]> = computed(() => {
     const { groupeId, projetIds } = this.contexte.etat();
     const bornes = this.bornesFiltre();
     const maxParCategorie = this.maxParCategorie();
     const categories = this.categories();
+    const correspondances = this.correspondancesParProjet();
     return this.lignesTousProjets().filter((ligne) => {
       if (groupeId !== null && ligne.groupeId !== groupeId) {
         return false;
       }
       if (projetIds !== null && !projetIds.includes(ligne.projetId)) {
+        return false;
+      }
+      // RG-068 : filtre de dépendance actif -> au moins une dépendance correspondante dans l'audit retenu.
+      if (correspondances !== null && (correspondances.get(ligne.projetId) ?? []).length === 0) {
         return false;
       }
       for (const categorie of categories) {
@@ -685,21 +761,79 @@ export class SqmObsolescenceComponent {
     const categories = this.categories();
     const couleurs = this.couleurParCategorie();
     const maxParCategorie = this.maxParCategorie();
-    return this.projetsAffichesOuTop().map((ligne) => ({
-      projetId: ligne.projetId,
-      nomProjet: ligne.nomProjet,
-      infobulle: ligne.infobulle,
-      langagesPrincipaux: ligne.langagesPrincipaux,
-      modeAuthentification: ligne.modeAuthentification,
-      enStase: ligne.enStase,
-      mesures: categories.map((categorie) => ({
-        categorieId: categorie.id,
-        sigle: categorie.sigle,
-        couleur: couleurs.get(categorie.id) ?? PALETTE_CATEGORIES[0],
-        valeur: ligne.valeurParCategorie.get(categorie.id) ?? null,
-        valeurMax: maxParCategorie.get(categorie.id) ?? 0,
-      })),
-    }));
+    const correspondances = this.correspondancesParProjet();
+    return this.projetsAffichesOuTop().map((ligne) => {
+      const dependancesCorrespondantes = correspondances?.get(ligne.projetId) ?? [];
+      return {
+        projetId: ligne.projetId,
+        nomProjet: ligne.nomProjet,
+        infobulle: SqmObsolescenceComponent.completerInfobulle(
+          ligne.infobulle,
+          dependancesCorrespondantes,
+        ),
+        langagesPrincipaux: ligne.langagesPrincipaux,
+        modeAuthentification: ligne.modeAuthentification,
+        enStase: ligne.enStase,
+        dependancesCorrespondantes: dependancesCorrespondantes.slice(
+          0,
+          NOMBRE_MAX_DEPENDANCES_TUILE,
+        ),
+        nombreDependancesMasquees: Math.max(
+          0,
+          dependancesCorrespondantes.length - NOMBRE_MAX_DEPENDANCES_TUILE,
+        ),
+        mesures: categories.map((categorie) => ({
+          categorieId: categorie.id,
+          sigle: categorie.sigle,
+          couleur: couleurs.get(categorie.id) ?? PALETTE_CATEGORIES[0],
+          valeur: ligne.valeurParCategorie.get(categorie.id) ?? null,
+          valeurMax: maxParCategorie.get(categorie.id) ?? 0,
+        })),
+      };
+    });
+  });
+
+  /**
+   * Complète l'infobulle d'une tuile de la liste complète des couples `référence version` correspondant au filtre
+   * de dépendance (US-068, RG-068).
+   * @param infobulle - Infobulle de base de la ligne.
+   * @param dependancesCorrespondantes - Couples correspondants (liste vide si le filtre est inactif).
+   * @returns L'infobulle complétée, ou `infobulle` inchangée si la liste est vide.
+   */
+  private static completerInfobulle(
+    infobulle: string,
+    dependancesCorrespondantes: readonly DependanceCorrespondante[],
+  ): string {
+    if (dependancesCorrespondantes.length === 0) {
+      return infobulle;
+    }
+    return [
+      infobulle,
+      'Dépendances correspondantes :',
+      ...dependancesCorrespondantes.map(
+        (dependance) => `  ${dependance.reference} ${dependance.version}`,
+      ),
+    ].join('\n');
+  }
+
+  /**
+   * Message de grille vide : dédié au Top 10 actif (RG-065), puis au filtre de dépendance actif lorsque AUCUN projet
+   * (tous groupes, avant les autres filtres) ne porte de dépendance correspondante (RG-068) — si des projets en
+   * portent mais sont écartés par un autre filtre (groupe/projet, date, bornes), le message générique est conservé
+   * pour ne pas affirmer à tort l'absence de la dépendance (relecture plan_23) ; sinon générique.
+   */
+  public readonly messageGrilleVide: Signal<string> = computed(() => {
+    if (this.topDixActif()) {
+      return 'Aucun projet en retard ne correspond aux filtres.';
+    }
+    const correspondances = this.correspondancesParProjet();
+    if (
+      correspondances !== null &&
+      Array.from(correspondances.values()).every((liste) => liste.length === 0)
+    ) {
+      return `Aucun projet ne comporte de dépendance correspondant à « ${this.filtreDependance().trim()} ».`;
+    }
+    return 'Aucun projet ne correspond aux filtres.';
   });
 
   /** Médiane de chaque catégorie sur les projets affichés (projets sans valeur exclus, Top 10 inclus s'il est actif). */
@@ -740,6 +874,7 @@ export class SqmObsolescenceComponent {
       return { projetId, nomProjet: ligne.nomProjet, dateAudit: 'jamais audité', lignes: [] };
     }
     const regles = this.regles();
+    const motif = this.motifDependance();
     const libelleParCategorie = new Map(
       this.categories().map((categorie) => [categorie.id, categorie.libelle]),
     );
@@ -760,6 +895,8 @@ export class SqmObsolescenceComponent {
         categorie: categorieId === undefined ? '—' : (libelleParCategorie.get(categorieId) ?? '—'),
         retard: retard === undefined ? '—' : String(retard),
         estJava: dependance.reference === 'java',
+        correspondMotif:
+          motif !== null && FiltreDependanceUtils.correspond(motif, dependance.reference),
       };
     });
     return {
@@ -931,6 +1068,14 @@ export class SqmObsolescenceComponent {
     if (valeur.length > 0) {
       this.filtreDate.set(valeur);
     }
+  }
+
+  /**
+   * Met à jour le motif du filtre de dépendance (US-068, RG-068), à chaque frappe.
+   * @param valeur - Motif brut saisi.
+   */
+  public onChangerFiltreDependance(valeur: string): void {
+    this.filtreDependance.set(valeur);
   }
 
   /**
