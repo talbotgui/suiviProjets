@@ -3020,11 +3020,15 @@ fn resoudre_dependances_pom(
 }
 
 /// Propriétés Maven consultées, dans cet ordre, pour déterminer la version de Java d'un `pom.xml` (US-050) : la
-/// première présente l'emporte au sein d'un pom donné.
-const PROPRIETES_VERSION_JAVA: [&str; 3] = [
+/// première présente l'emporte au sein d'un pom donné. `java.version` n'intervient qu'en dernier repli : c'est la
+/// propriété conventionnelle d'un projet Spring Boot, dont le parent externe `spring-boot-starter-parent` (absent du
+/// dépôt audité, donc jamais lu) la reporte sur `maven.compiler.release` ; sans ce repli, un tel projet ne déclarant
+/// que `java.version` resterait sans version de Java relevée (ajouté le 2026-12-03, sur décision humaine).
+const PROPRIETES_VERSION_JAVA: [&str; 4] = [
     "maven.compiler.source",
     "maven.compiler.target",
     "maven.compiler.release",
+    "java.version",
 ];
 
 /// Référence de la dépendance synthétique portant la version de Java (US-050), alignée sur
@@ -6890,6 +6894,27 @@ mod tests {
 
         assert_eq!(
             version_java_de(&[("a/pom.xml", module_a), ("b/pom.xml", module_b)]).map(|d| d.version),
+            Some("21".to_string())
+        );
+    }
+
+    #[test]
+    fn extraire_version_java_se_replie_sur_java_version_en_dernier_recours() {
+        let pom = r#"<project><properties><java.version>17</java.version></properties></project>"#;
+        assert_eq!(
+            version_java_de(&[("pom.xml", pom)]).map(|d| d.version),
+            Some("17".to_string())
+        );
+    }
+
+    #[test]
+    fn extraire_version_java_prefere_les_proprietes_du_compilateur_a_java_version() {
+        let pom = r#"<project><properties>
+            <java.version>17</java.version>
+            <maven.compiler.release>21</maven.compiler.release>
+        </properties></project>"#;
+        assert_eq!(
+            version_java_de(&[("pom.xml", pom)]).map(|d| d.version),
             Some("21".to_string())
         );
     }
