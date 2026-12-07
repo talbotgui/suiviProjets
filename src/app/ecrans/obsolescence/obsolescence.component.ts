@@ -61,6 +61,7 @@ import { toPng } from 'html-to-image';
 import { SqmBarreMesureComponent } from '../../composants/barre-mesure/barre-mesure.component';
 import { SqmIconeLangageComponent } from '../../composants/icone-langage/icone-langage.component';
 import { SqmIconeAuthentificationComponent } from '../../composants/icone-authentification/icone-authentification.component';
+import { SqmIconeEtatDepotComponent } from '../../composants/icone-etat-depot/icone-etat-depot.component';
 import { SqmSelecteurVueComponent } from '../../composants/selecteur-vue/selecteur-vue.component';
 import type {
   DemandeEnregistrementVue,
@@ -101,11 +102,14 @@ import {
   type ObsolescenceCategorie,
 } from '../../services/sansetat/jugement/obsolescence-retard.utils';
 import { ObsolescenceTopUtils } from '../../services/sansetat/jugement/obsolescence-top.utils';
+import { EtatDepotUtils, type EtatDepot } from '../../services/sansetat/jugement/etat-depot.utils';
 import {
   ParametresJugementUtils,
   type CategorieDependance,
+  type LectureDefensive,
   type RegleAuthentification,
   type RegleDependance,
+  type SeuilsVitalite,
 } from '../../services/sansetat/jugement/parametres-jugement.utils';
 import {
   StatutObsolescenceUtils,
@@ -194,6 +198,11 @@ interface LigneObsolescence {
    * (US-068, RG-068) ; liste vide sans audit retenu ou sans constat `gitlab.dependances`.
    */
   readonly dependances: readonly DependanceConstatee[];
+  /**
+   * État du dépôt (US-069, RG-069) : projet en stase, dépôt inactif à la date de l'audit retenu, ou aucun état ;
+   * porte l'icône à gauche du nom et le masquage associé.
+   */
+  readonly etatDepot: EtatDepot;
   /** Texte de l'infobulle native de la tuile, précalculé. */
   readonly infobulle: string;
 }
@@ -218,6 +227,10 @@ interface TuileObsolescence {
   readonly langagesPrincipaux: readonly LangagePrincipal[];
   /** Mode(s) d'authentification détecté(s) (RG-067), recopié(s) de la ligne source. */
   readonly modeAuthentification: DetectionAuthentification | undefined;
+  /** État du dépôt (US-069, RG-069), recopié de la ligne source. */
+  readonly etatDepot: EtatDepot;
+  /** Infobulle de l'icône « tête de mort » (RG-069), `undefined` si le dépôt n'est pas inactif. */
+  readonly infobulleEtatDepot: string | undefined;
   /**
    * Couples correspondant au filtre de dépendance (US-068, RG-068), affichés `artifactId:version`, limités à
    * {@link NOMBRE_MAX_DEPENDANCES_TUILE} ; liste vide si le filtre est inactif.
@@ -278,6 +291,7 @@ interface DetailProjet {
     SqmBarreMesureComponent,
     SqmIconeLangageComponent,
     SqmIconeAuthentificationComponent,
+    SqmIconeEtatDepotComponent,
     SqmSelecteurVueComponent,
     SqmFiltreGroupeProjetComponent,
     RouterLink,
@@ -505,6 +519,11 @@ export class SqmObsolescenceComponent {
     return lecture.type === 'valeur' ? lecture.valeur : [];
   });
 
+  /** Seuils de vitalité courants (RG-069 : `mourantJours`), lus défensivement une seule fois par cycle. */
+  private readonly seuilsVitalite: Signal<LectureDefensive<SeuilsVitalite>> = computed(() =>
+    ParametresJugementUtils.lireSeuilsVitalite(this.donneesApplication.racine()?.parametres.seuils),
+  );
+
   /** Règles de détection du mode d'authentification courantes (RG-067), lues une seule fois par cycle. */
   private readonly reglesAuthentification: Signal<readonly RegleAuthentification[]> = computed(
     () => {
@@ -525,6 +544,7 @@ export class SqmObsolescenceComponent {
     const reglesAuthentification = this.reglesAuthentification();
     const categories = this.categories();
     const dateLimite = this.filtreDate();
+    const seuilsVitalite = this.seuilsVitalite();
 
     const lignes: LigneObsolescence[] = [];
     for (const groupe of racine.groupes) {
@@ -555,6 +575,13 @@ export class SqmObsolescenceComponent {
             : LangagesPrincipauxUtils.selectionner(
                 SqmObsolescenceComponent.extraireParLangage(audit),
               );
+        // RG-069 : état du dépôt mesuré à la date de l'audit retenu (jamais à la date du jour).
+        const etatDepot = EtatDepotUtils.calculer(
+          projet.enStase,
+          audit === undefined ? undefined : EtatDepotUtils.dateDernierCommit(audit.resultats),
+          audit?.date,
+          seuilsVitalite,
+        );
         lignes.push({
           projetId: projet.id,
           nomProjet: projet.nom,
@@ -566,6 +593,7 @@ export class SqmObsolescenceComponent {
           modeAuthentification,
           dependances: themes?.dependances ?? [],
           enStase: projet.enStase,
+          etatDepot,
           infobulle: SqmObsolescenceComponent.construireInfobulle(
             projet.nom,
             groupe.nom,
@@ -574,6 +602,7 @@ export class SqmObsolescenceComponent {
             langagesPrincipaux,
             modeAuthentification,
             projet.enStase,
+            etatDepot,
           ),
         });
       }
@@ -621,6 +650,7 @@ export class SqmObsolescenceComponent {
    * @param langagesPrincipaux - Langages principaux du projet (RG-057), ligne ajoutée si la liste est non vide.
    * @param modeAuthentification - Mode(s) d'authentification détecté(s) (RG-067), ligne ajoutée si défini.
    * @param enStase - Qualification « en stase » du projet (US-064, RG-064), ligne ajoutée si vrai.
+   * @param etatDepot - État du dépôt (RG-069), ligne « Dernier commit… » ajoutée pour un dépôt inactif.
    * @returns Le texte de l'infobulle.
    */
   private static construireInfobulle(
@@ -631,6 +661,7 @@ export class SqmObsolescenceComponent {
     langagesPrincipaux: readonly LangagePrincipal[],
     modeAuthentification: DetectionAuthentification | undefined,
     enStase: boolean,
+    etatDepot: EtatDepot,
   ): string {
     const details = categories.map((categorie) => {
       const valeur = valeurParCategorie.get(categorie.id);
@@ -653,12 +684,22 @@ export class SqmObsolescenceComponent {
             ]
           : ['Authentification : aucune détectée'];
     const ligneEnStase = enStase ? ['Projet en stase'] : [];
+    const ligneDernierCommit =
+      etatDepot.type === 'inactif'
+        ? [
+            EtatDepotUtils.libelleDernierCommit(
+              etatDepot.dernierCommitLe,
+              etatDepot.joursDepuisDernierCommit,
+            ),
+          ]
+        : [];
     return [
       `${nomProjet} (${nomGroupe})`,
       ...details,
       ...ligneLangages,
       ...ligneAuthentification,
       ...ligneEnStase,
+      ...ligneDernierCommit,
     ].join('\n');
   }
 
@@ -751,14 +792,43 @@ export class SqmObsolescenceComponent {
   }
 
   /**
+   * État actif/inactif du bouton « Masquer les [tête de mort] et [sommeil] » (US-069, RG-069) : donnée locale
+   * transitoire de l'écran, jamais persistée dans une vue enregistrée (RG-027), réinitialisée à `false` à chaque
+   * (re)construction de ce composant, comme le Top 10.
+   */
+  public readonly masquageEtatDepotActif: WritableSignal<boolean> = signal(false);
+
+  /**
+   * Bascule l'état actif/inactif du bouton de masquage des projets en stase ou au dépôt inactif.
+   */
+  public basculerMasquageEtatDepot(): void {
+    this.masquageEtatDepotActif.update((actif) => !actif);
+  }
+
+  /**
+   * Projets affichés après le masquage RG-069, si actif : retire de {@link projetsAffiches} les projets portant
+   * l'icône « sommeil » ou « tête de mort ». Appliqué après les autres filtres et AVANT le Top 10 (RG-065 modifiée
+   * le 2026-12-07), pour que celui-ci se calcule sur les seuls projets restant visibles.
+   */
+  private readonly projetsAffichesApresMasquage: Signal<readonly LigneObsolescence[]> = computed(
+    () => {
+      const projetsAffiches = this.projetsAffiches();
+      if (!this.masquageEtatDepotActif()) {
+        return projetsAffiches;
+      }
+      return projetsAffiches.filter((ligne) => ligne.etatDepot.type === 'aucun');
+    },
+  );
+
+  /**
    * Projets affichés après application du Top 10 (RG-065), si actif : restreint {@link projetsAffiches} aux
    * projets cumulant le plus grand retard d'obsolescence (score décroissant puis nom croissant, coupe au score du
    * dixième projet, ex æquo inclus, scores nuls exclus — décisions 22 à 25). Le Top 10 s'applique donc toujours
-   * APRÈS les autres filtres (décision 26) ; inactif, restitue {@link projetsAffiches} sans changement (aucune
+   * APRÈS les autres filtres (décision 26) et après le masquage RG-069 (plan_24) ; inactif, restitue {@link projetsAffiches} sans changement (aucune
    * régression du tri par nom).
    */
   public readonly projetsAffichesOuTop: Signal<readonly LigneObsolescence[]> = computed(() => {
-    const projetsAffiches = this.projetsAffiches();
+    const projetsAffiches = this.projetsAffichesApresMasquage();
     if (!this.topDixActif()) {
       return projetsAffiches;
     }
@@ -787,6 +857,14 @@ export class SqmObsolescenceComponent {
         langagesPrincipaux: ligne.langagesPrincipaux,
         modeAuthentification: ligne.modeAuthentification,
         enStase: ligne.enStase,
+        etatDepot: ligne.etatDepot,
+        infobulleEtatDepot:
+          ligne.etatDepot.type === 'inactif'
+            ? EtatDepotUtils.libelleDernierCommit(
+                ligne.etatDepot.dernierCommitLe,
+                ligne.etatDepot.joursDepuisDernierCommit,
+              )
+            : undefined,
         dependancesCorrespondantes: dependancesCorrespondantes
           .slice(0, NOMBRE_MAX_DEPENDANCES_TUILE)
           .map((dependance) => ({

@@ -1109,6 +1109,247 @@ describe('SqmObsolescenceComponent', () => {
     });
   });
 
+  describe('icônes d’état du dépôt et masquage (US-069, RG-069, plan_24)', () => {
+    /**
+     * Construit un audit régulier portant un constat `java` (version fixant le score de la catégorie `cat-exec`) et
+     * un constat `gitlab.vitalite` par date de dernier commit fournie (une par source GitLab).
+     * @param date - Date de l'audit (horodatage ou `AAAA-MM-JJ`).
+     * @param datesDernierCommit - Dates de dernier commit, une par source ; vide pour un audit sans `gitlab.vitalite`.
+     * @param versionJava - Version de `java` constatée.
+     * @returns L'audit de test.
+     */
+    function auditAvecVitalite(
+      date: string,
+      datesDernierCommit: readonly string[],
+      versionJava = '17',
+    ): Audit {
+      const audit = DonneesDeTest.audit(date, [
+        { reference: 'java', version: versionJava, manifeste: 'pom.xml' },
+      ]);
+      return {
+        ...audit,
+        resultats: [
+          ...audit.resultats,
+          ...datesDernierCommit.map((dernierCommitLe, index): Resultat => ({
+            type: 'gitlab.vitalite',
+            sourceId: `source-${String(index + 1)}`,
+            refEffective: 'main',
+            shaTete: 'abc',
+            dernierCommitLe,
+          })),
+        ],
+      };
+    }
+
+    /**
+     * Racine à quatre projets : actif, inactif (dernier commit 200 jours avant l'audit), en stase (dernier commit
+     * récent) et sans constat `gitlab.vitalite`.
+     * @returns La racine de test.
+     */
+    function racineQuatreEtats(): DonneesRacine {
+      return DonneesDeTest.racine([
+        DonneesDeTest.groupe('g1', 'Groupe 1', 'p1', 'Actif', [
+          auditAvecVitalite('2026-06-01T10:00:00Z', ['2026-05-20']),
+        ]),
+        DonneesDeTest.groupe('g2', 'Groupe 2', 'p2', 'Inactif', [
+          auditAvecVitalite('2026-06-01T10:00:00Z', ['2025-11-13']),
+        ]),
+        DonneesDeTest.groupe(
+          'g3',
+          'Groupe 3',
+          'p3',
+          'EnStase',
+          [auditAvecVitalite('2026-06-01T10:00:00Z', ['2026-05-30'])],
+          true,
+        ),
+        DonneesDeTest.groupe('g4', 'Groupe 4', 'p4', 'SansVitalite', [
+          auditAvecVitalite('2026-06-01T10:00:00Z', []),
+        ]),
+      ]);
+    }
+
+    /**
+     * Source du pictogramme d'état du dépôt affiché sur la tuile d'un projet, `null` si aucune icône.
+     * @param element - Élément racine rendu.
+     * @param nomProjet - Nom du projet de la tuile.
+     * @returns La source du pictogramme, ou `null`.
+     */
+    function sourceIconeTuile(element: HTMLElement, nomProjet: string): string | null {
+      const tuile = Array.from(element.querySelectorAll('.obsolescence__tuile')).find(
+        (candidate) =>
+          candidate.querySelector('.obsolescence__nom-projet')?.textContent?.trim() === nomProjet,
+      );
+      return (
+        tuile
+          ?.querySelector('.obsolescence__ligne-nom app-icone-etat-depot img')
+          ?.getAttribute('src') ?? null
+      );
+    }
+
+    it('affiche « sommeil » pour un projet en stase, « tête de mort » pour un dépôt inactif, rien sinon', () => {
+      const element = DomTestUtils.obtenirElementNatif(creer(racineQuatreEtats()));
+
+      expect(sourceIconeTuile(element, 'Actif')).toBeNull();
+      expect(sourceIconeTuile(element, 'Inactif')).toBe('etat-depot/inactif.svg');
+      expect(sourceIconeTuile(element, 'EnStase')).toBe('etat-depot/sommeil.svg');
+      expect(sourceIconeTuile(element, 'SansVitalite')).toBeNull();
+    });
+
+    it('n’affiche jamais la tête de mort sur un projet en stase, même au dépôt inactif', () => {
+      const racine = DonneesDeTest.racine([
+        DonneesDeTest.groupe(
+          'g1',
+          'Groupe 1',
+          'p1',
+          'StaseAncien',
+          [auditAvecVitalite('2026-06-01T10:00:00Z', ['2020-01-01'])],
+          true,
+        ),
+      ]);
+      const element = DomTestUtils.obtenirElementNatif(creer(racine));
+
+      expect(sourceIconeTuile(element, 'StaseAncien')).toBe('etat-depot/sommeil.svg');
+      expect(
+        element.querySelectorAll('app-icone-etat-depot img[src="etat-depot/inactif.svg"]'),
+      ).toHaveLength(
+        1, // seule l'icône décorative du bouton de masquage
+      );
+    });
+
+    it('porte l’ancienneté en infobulle de l’icône et de la tuile', () => {
+      const composant = creer(racineQuatreEtats()).componentInstance;
+      const tuile = composant.tuiles().find((t) => t.nomProjet === 'Inactif');
+
+      expect(tuile?.etatDepot.type).toBe('inactif');
+      expect(tuile?.infobulleEtatDepot).toBe('Dernier commit : 13/11/2025 (il y a 200 j)');
+      expect(tuile?.infobulle).toContain('Dernier commit : 13/11/2025 (il y a 200 j)');
+      expect(
+        composant.tuiles().find((t) => t.nomProjet === 'Actif')?.infobulleEtatDepot,
+      ).toBeUndefined();
+    });
+
+    it('retient la date de dernier commit la plus récente entre plusieurs sources GitLab', () => {
+      const racine = DonneesDeTest.racine([
+        DonneesDeTest.groupe('g1', 'Groupe 1', 'p1', 'DeuxSources', [
+          auditAvecVitalite('2026-06-01T10:00:00Z', ['2024-01-01', '2026-05-01']),
+        ]),
+      ]);
+      const composant = creer(racine).componentInstance;
+
+      expect(composant.tuiles()[0].etatDepot.type).toBe('aucun');
+    });
+
+    it('mesure l’ancienneté à la date de l’audit retenu par le filtre de date, jamais à la date du jour', () => {
+      const racine = DonneesDeTest.racine([
+        DonneesDeTest.groupe('g1', 'Groupe 1', 'p1', 'Projet', [
+          auditAvecVitalite('2025-06-01T10:00:00Z', ['2024-01-01']),
+          auditAvecVitalite('2026-06-01T10:00:00Z', ['2026-05-30']),
+        ]),
+      ]);
+      const composant = creer(racine).componentInstance;
+      // Audit retenu à la date du jour : celui du 2026-06-01, dernier commit de la veille -> aucun état.
+      expect(composant.tuiles()[0].etatDepot.type).toBe('aucun');
+
+      composant.onChangerDate('2025-12-31');
+
+      // Audit retenu : celui du 2025-06-01, dernier commit 517 jours plus tôt -> inactif.
+      expect(composant.tuiles()[0].etatDepot).toEqual({
+        type: 'inactif',
+        dernierCommitLe: '2024-01-01',
+        joursDepuisDernierCommit: 517,
+      });
+    });
+
+    it('masque les projets en stase et au dépôt inactif via le bouton, puis les réaffiche', () => {
+      const fixture = creer(racineQuatreEtats());
+      const element = DomTestUtils.obtenirElementNatif(fixture);
+      const bouton = element.querySelector<HTMLButtonElement>(
+        '#obsolescence-bouton-masquer-etat-depot',
+      );
+      expect(bouton?.getAttribute('aria-label')).toBe(
+        'Masquer les dépôts inactifs et les projets en stase',
+      );
+      expect(bouton?.getAttribute('aria-pressed')).toBe('false');
+      expect(bouton?.querySelector('.obsolescence__coche')).toBeNull();
+      expect(fixture.componentInstance.total()).toBe(4);
+
+      bouton?.click();
+      fixture.detectChanges();
+
+      expect(bouton?.getAttribute('aria-pressed')).toBe('true');
+      expect(bouton?.querySelector('.obsolescence__coche')?.getAttribute('aria-hidden')).toBe(
+        'true',
+      );
+      expect(fixture.componentInstance.tuiles().map((t) => t.nomProjet)).toEqual([
+        'Actif',
+        'SansVitalite',
+      ]);
+      expect(fixture.componentInstance.total()).toBe(2);
+      // Aucune mention du masquage dans le bandeau (plan_24 décision 6).
+      expect(element.querySelector('.obsolescence__bandeau')?.textContent).not.toContain('Masqu');
+
+      bouton?.click();
+      fixture.detectChanges();
+      expect(fixture.componentInstance.total()).toBe(4);
+    });
+
+    it('applique le masquage avant le Top 10, qui retient alors dix projets parmi les projets visibles', () => {
+      // 12 projets de scores 1..12 ; les deux plus en retard (11 et 12) sont inactifs.
+      const racine = DonneesDeTest.racine(
+        Array.from({ length: 12 }, (_, index) => {
+          const id = index.toString().padStart(2, '0');
+          const score = index + 1;
+          const dernierCommit = score >= 11 ? '2020-01-01' : '2026-05-30';
+          return DonneesDeTest.groupe(`g${id}`, `Groupe${id}`, `p${id}`, `Projet${id}`, [
+            auditAvecVitalite('2026-06-01T10:00:00Z', [dernierCommit], String(21 - score)),
+          ]);
+        }),
+      );
+      const composant = creer(racine).componentInstance;
+
+      composant.basculerMasquageEtatDepot();
+      composant.basculerTopDix();
+
+      const valeurs = composant
+        .tuiles()
+        .map((t) => t.mesures.find((m) => m.categorieId === 'cat-exec')?.valeur);
+      expect(valeurs).toEqual([10, 9, 8, 7, 6, 5, 4, 3, 2, 1]);
+    });
+
+    it('marque le bouton « Top 10 » d’une coche à l’état actif, au style du bouton d’export PNG', () => {
+      const fixture = creer(racineQuatreEtats());
+      const element = DomTestUtils.obtenirElementNatif(fixture);
+      const bouton = element.querySelector<HTMLButtonElement>('#obsolescence-bouton-top10');
+      expect(bouton?.classList.contains('bouton--marque')).toBe(true);
+      expect(bouton?.querySelector('.obsolescence__coche')).toBeNull();
+
+      bouton?.click();
+      fixture.detectChanges();
+
+      expect(bouton?.querySelector('.obsolescence__coche')).not.toBeNull();
+      expect(
+        element
+          .querySelector('#obsolescence-bouton-masquer-etat-depot')
+          ?.classList.contains('bouton--marque'),
+      ).toBe(true);
+    });
+
+    it('redevient inactif à la reconstruction du composant et ignore les vues enregistrées (RG-027)', () => {
+      const racine = racineQuatreEtats();
+      const premiereInstance = creer(racine).componentInstance;
+      premiereInstance.basculerMasquageEtatDepot();
+      premiereInstance.appliquerVue({
+        id: 'vue-1',
+        nom: 'Vue',
+        parDefaut: false,
+        filtres: { groupeId: null, projetIds: null },
+      });
+      expect(premiereInstance.masquageEtatDepotActif()).toBe(true);
+
+      expect(creer(racine).componentInstance.masquageEtatDepotActif()).toBe(false);
+    });
+  });
+
   describe('filtre par motif de dépendance (US-068, RG-068, plan_23)', () => {
     /**
      * Racine à trois projets : `Alpha` (spring-core 5.0.0 et 6.0.0 dans deux manifestes, spring-web 5.0.0, java 17),

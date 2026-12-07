@@ -860,6 +860,27 @@ test('parcours complet — tous les écrans de l’application', async ({ page }
     await boutonTop10.click();
     await expect(boutonTop10).toHaveAttribute('aria-pressed', 'false');
     await expect(page.locator('.obsolescence__mention-top10')).toHaveCount(0);
+
+    // US-069/RG-069 (plan_24) : icône « sommeil » à gauche du nom du projet « en stase », absente des autres
+    // tuiles du parcours (aucun dépôt inactif à la date de leur audit) ; le bouton de masquage, marqué d'une coche
+    // à l'état actif, retire la tuile « en stase » de la grille, puis la réaffiche.
+    await expect(
+      tuileEnStase.locator('.obsolescence__ligne-nom app-icone-etat-depot img'),
+    ).toHaveAttribute('src', 'etat-depot/sommeil.svg');
+    await expect(autresTuiles.locator('app-icone-etat-depot')).toHaveCount(0);
+    const boutonMasquer = page.getByRole('button', {
+      name: 'Masquer les dépôts inactifs et les projets en stase',
+    });
+    await expect(boutonMasquer).toHaveAttribute('aria-pressed', 'false');
+    const nombreTuiles = await page.locator('.obsolescence__tuile').count();
+    await boutonMasquer.click();
+    await expect(boutonMasquer).toHaveAttribute('aria-pressed', 'true');
+    await expect(boutonMasquer.locator('.obsolescence__coche')).toBeVisible();
+    await expect(tuileEnStase).toHaveCount(0);
+    await expect(page.locator('.obsolescence__tuile')).toHaveCount(nombreTuiles - 1);
+    await boutonMasquer.click();
+    await expect(boutonMasquer).toHaveAttribute('aria-pressed', 'false');
+    await expect(tuileEnStase).toBeVisible();
   });
 
   // 20. Comparaison entre deux audits — comparaison des deux audits intégrés d'un même projet.

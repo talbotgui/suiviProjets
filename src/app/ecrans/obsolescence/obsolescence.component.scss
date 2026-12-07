@@ -70,17 +70,9 @@
   background-color: var(--sqm-neutre-200);
 }
 
-// US-065/RG-065 : bouton bascule « Top 10 » à l'état actif, même traitement que les onglets à bascule existants
-// (`.liste-travail__onglet--actif`, `liste-travail.component.scss`).
-.obsolescence__bouton-top10--actif {
-  background-color: var(--sqm-marque-fond);
-  color: var(--sqm-marque-texte);
-  font-weight: var(--sqm-poids-demi-gras);
-
-  &:hover {
-    background-color: var(--sqm-marque-fond);
-  }
-}
+// US-065/RG-065 et US-069/RG-069 : boutons bascule « Top 10 » et « Masquer… » au style `bouton--marque` du bouton
+// d'export PNG (modifié le 2026-12-07, plan_24) ; l'état actif est signalé par la coche du gabarit, plus par le fond
+// de marque, d'où le retrait de l'ancienne classe `.obsolescence__bouton-top10--actif`.
 
 // Ligne du nom : le nom garde la priorité d'espace, la zone d'icônes de langage (US-057) est poussée à droite
 // (`exterieur-gauche-auto` sur le gabarit) et peut repasser sous le nom sur un nom long, jamais le tronquer.

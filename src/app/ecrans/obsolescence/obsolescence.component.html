@@ -89,14 +89,36 @@
       </fieldset>
     }
 
+    <!-- Boutons bascule (RG-069, RG-065 modifiée le 2026-12-07) : style du bouton d'export PNG, état actif signalé
+         par une coche décorative devant le libellé, porté pour les technologies d'assistance par aria-pressed. Le
+         masquage s'applique avant le Top 10. -->
+    <button
+      id="obsolescence-bouton-masquer-etat-depot"
+      type="button"
+      class="bouton bouton--marque exterieur-haut-auto"
+      aria-label="Masquer les dépôts inactifs et les projets en stase"
+      [attr.aria-pressed]="masquageEtatDepotActif()"
+      (click)="basculerMasquageEtatDepot()"
+    >
+      @if (masquageEtatDepotActif()) {
+        <span class="obsolescence__coche" aria-hidden="true">✓</span>
+      }
+      <span aria-hidden="true">Masquer les</span>
+      <app-icone-etat-depot variante="inactif" taille="sm" [decorative]="true" />
+      <span aria-hidden="true">et</span>
+      <app-icone-etat-depot variante="sommeil" taille="sm" [decorative]="true" />
+    </button>
+
     <button
       id="obsolescence-bouton-top10"
       type="button"
-      class="bouton bouton--discret exterieur-haut-auto"
-      [class.obsolescence__bouton-top10--actif]="topDixActif()"
+      class="bouton bouton--marque exterieur-haut-auto"
       [attr.aria-pressed]="topDixActif()"
       (click)="basculerTopDix()"
     >
+      @if (topDixActif()) {
+        <span class="obsolescence__coche" aria-hidden="true">✓</span>
+      }
       Top 10
     </button>
 
@@ -165,6 +187,22 @@
             (click)="ouvrirDetail(tuile.projetId)"
           >
             <span class="obsolescence__ligne-nom d-flex aligne-centre ecart-2">
+              <!-- Icône d'état du dépôt (US-069, RG-069) à gauche du nom : « sommeil » (projet en stase, prioritaire),
+                   sinon « tête de mort » (dernier commit ancien d'au moins mourantJours jours à la date de l'audit
+                   retenu), sinon aucune. -->
+              @switch (tuile.etatDepot.type) {
+                @case ('enStase') {
+                  <app-icone-etat-depot variante="sommeil" taille="sm" />
+                }
+                @case ('inactif') {
+                  <app-icone-etat-depot
+                    variante="inactif"
+                    taille="sm"
+                    [infobulle]="tuile.infobulleEtatDepot"
+                  />
+                }
+                @case ('aucun') {}
+              }
               <span class="obsolescence__nom-projet poids-demi-gras texte-sm">{{
                 tuile.nomProjet
               }}</span>
