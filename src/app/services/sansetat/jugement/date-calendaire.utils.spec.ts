@@ -79,4 +79,29 @@ describe('DateCalendaireUtils', () => {
       expect(DateCalendaireUtils.estDateCalendaire('')).toBe(false);
     });
   });
+
+  describe('jourCivil (RG-069)', () => {
+    it('extrait le jour civil UTC d’une date calendaire ou d’un horodatage', () => {
+      expect(DateCalendaireUtils.jourCivil('2026-09-01')).toBe('2026-09-01');
+      expect(DateCalendaireUtils.jourCivil('2026-09-01T23:30:00Z')).toBe('2026-09-01');
+    });
+
+    it('restitue null pour une valeur illisible', () => {
+      expect(DateCalendaireUtils.jourCivil('01/09/2026')).toBeNull();
+      expect(DateCalendaireUtils.jourCivil('')).toBeNull();
+    });
+  });
+
+  describe('ecartJours (RG-069)', () => {
+    it('calcule un écart signé en jours civils, y compris à travers un changement d’heure', () => {
+      expect(DateCalendaireUtils.ecartJours('2026-03-28', '2026-03-30')).toBe(2);
+      expect(DateCalendaireUtils.ecartJours('2026-10-30T23:00:00Z', '2026-10-26')).toBe(-4);
+      expect(DateCalendaireUtils.ecartJours('2026-12-01', '2026-12-01T12:00:00Z')).toBe(0);
+    });
+
+    it('restitue null si l’une des valeurs est illisible', () => {
+      expect(DateCalendaireUtils.ecartJours('x', '2026-12-01')).toBeNull();
+      expect(DateCalendaireUtils.ecartJours('2026-12-01', 'y')).toBeNull();
+    });
+  });
 });

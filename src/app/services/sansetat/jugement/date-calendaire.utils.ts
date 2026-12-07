@@ -69,4 +69,50 @@ export class DateCalendaireUtils {
     );
     return Math.max(0, Math.round((aujourdhuiMs - origineMs) / MILLISECONDES_PAR_JOUR));
   }
+
+  /**
+   * Extrait le jour civil `AAAA-MM-JJ` d'une date calendaire ou d'un horodatage ISO 8601 complet, par simple
+   * manipulation de chaîne (les dix premiers caractères), sans construire d'objet `Date` : le jour civil d'un
+   * horodatage est donc son jour **UTC** tel qu'écrit dans la chaîne (convention arbitrée le 2026-12-07 pour
+   * RG-069, déjà employée par l'écran Obsolescence pour la date de l'audit retenu, cf. plan_24 §5).
+   * @param valeur - Date calendaire `AAAA-MM-JJ` ou horodatage ISO 8601 commençant par ce motif.
+   * @returns Le jour civil `AAAA-MM-JJ`, `null` si {@link valeur} ne commence pas par une date calendaire valide.
+   */
+  public static jourCivil(valeur: string): string | null {
+    const jour = valeur.slice(0, 10);
+    return DateCalendaireUtils.MOTIF_DATE_CALENDAIRE.test(jour) ? jour : null;
+  }
+
+  /**
+   * Écart signé, en jours civils, entre deux dates calendaires ou horodatages ISO 8601 (chacun ramené à son jour
+   * civil par {@link jourCivil}), calculé sur des triplets `Date.UTC`, indépendant du fuseau du poste.
+   * @param debut - Date de début.
+   * @param fin - Date de fin.
+   * @returns `fin - debut` en jours (négatif si {@link fin} précède {@link debut}), `null` si l'une des deux
+   * valeurs ne commence pas par une date calendaire valide.
+   */
+  public static ecartJours(debut: string, fin: string): number | null {
+    const jourDebut = DateCalendaireUtils.jourCivil(debut);
+    const jourFin = DateCalendaireUtils.jourCivil(fin);
+    if (jourDebut === null || jourFin === null) {
+      return null;
+    }
+    return Math.round(
+      (DateCalendaireUtils.versMsUtc(jourFin) - DateCalendaireUtils.versMsUtc(jourDebut)) /
+        MILLISECONDES_PAR_JOUR,
+    );
+  }
+
+  /**
+   * Convertit un jour civil `AAAA-MM-JJ` déjà validé en instant UTC de minuit, via `Date.UTC`.
+   * @param jour - Jour civil au format `AAAA-MM-JJ`, validé par l'appelant.
+   * @returns L'instant UTC correspondant, en millisecondes.
+   */
+  private static versMsUtc(jour: string): number {
+    return Date.UTC(
+      Number(jour.slice(0, 4)),
+      Number(jour.slice(5, 7)) - 1,
+      Number(jour.slice(8, 10)),
+    );
+  }
 }

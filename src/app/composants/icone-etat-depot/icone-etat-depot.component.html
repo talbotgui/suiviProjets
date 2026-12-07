@@ -1,0 +1,23 @@
+<!-- Pictogramme d'état du dépôt servi localement (`<img src>` vers un SVG de public/etat-depot/), jamais d'injection
+     HTML dynamique ([innerHTML]) : libellé et infobulle sont portés par les attributs alt/title échappés nativement
+     par Angular (RG-069, .claude/rules/10-normes-securite.md). -->
+@if (source(); as src) {
+  <img
+    class="icone-etat-depot"
+    [class.icone-etat-depot--sm]="taille() === 'sm'"
+    [src]="src"
+    [alt]="texteAlternatif()"
+    [attr.title]="infobulleEffective()"
+    [attr.aria-hidden]="decorative() ? 'true' : null"
+    (error)="onErreurImage()"
+  />
+} @else {
+  <span
+    class="icone-etat-depot icone-etat-depot--repli"
+    [class.icone-etat-depot--sm]="taille() === 'sm'"
+    [attr.title]="infobulleEffective()"
+    [attr.aria-label]="decorative() ? null : entree().libelle"
+    [attr.aria-hidden]="decorative() ? 'true' : null"
+    >{{ entree().repli }}</span
+  >
+}
