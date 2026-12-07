@@ -4505,7 +4505,11 @@ Développement assisté par l'IA (Claude Code). Besoin reformulé puis validé p
   - credentials fictifs saisis au préalable pour retirer le bandeau « Aucun credential mémorisé », sans appel réseau ;
   - polices installées dans le conteneur avec l'accord de l'utilisateur, pour un rendu fidèle des emojis et symboles de l'interface : `fonts-noto-color-emoji`, `fonts-liberation`, `fonts-freefont-ttf` ;
   - contrôle visuel des pictogrammes ainsi réalisé : tête de mort sur « Référentiel Tiers », lune sur « Mobile Nova », boutons homogènes ;
-  - les 22 autres captures du guide montrent encore l'interface antérieure au plan_16 (sélecteur de projets, vues enregistrées), hors périmètre de cette étape.
+  - les 22 autres captures du guide, qui montraient encore l'interface antérieure au plan_16, ont ensuite été régénérées à la demande de l'utilisateur. La méthode est la même, avec le même état d'écran que chaque ancienne capture (contrôle sur planche contact). Points particuliers :
+    - police `fonts-wqy-zenhei` ajoutée pour le pictogramme « ＋ » (U+FF0B) de l'écran de démarrage ;
+    - credentials testés (« Tout tester ») mais non encore enregistrés pour la capture `credentials.png` ;
+    - campagne de démonstration sur les six projets, mot de passe ressaisi, pour `tableau-de-bord.png` (campagne en cours) puis `brouillon.png` (sans intégration) ;
+    - `demarrage.png` et `verrouillage.png` sont identiques octet pour octet aux précédentes, donc inchangées dans le dépôt.
 
 **Décisions arbitraires à valider par un humain** :
 
