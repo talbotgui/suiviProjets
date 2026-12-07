@@ -68,7 +68,7 @@ Derniers identifiants intégrés aux documents normatifs à la date de rédactio
 
 | exigence | intitulé | priorité |
 |---|---|---|
-| US-069 | Repérer et masquer les projets en stase ou au dépôt inactif sur l'écran Obsolescence, et les repérer sur la Synthèse des audits | Should have (à confirmer) |
+| US-069 | Repérer et masquer les projets en stase ou au dépôt inactif sur l'écran Obsolescence, et les repérer sur la Synthèse des audits | Should have |
 | RG-069 | Règle des icônes d'état du dépôt (priorité, seuil, date de référence) et du masquage associé | — |
 | RG-065 (modifiée) | Ordre d'application du Top 10 après le masquage RG-069 ; style du bouton et coche d'état actif | — |
 
@@ -97,13 +97,13 @@ Nouveau fichier `src/app/services/sansetat/jugement/etat-depot.utils.ts`, classe
 - `dateDernierCommit(resultats): string | undefined` : plus récente des dates `dernierCommitLe` des constats `gitlab.vitalite` ;
 - `calculer(enStase, dernierCommitLe, dateAudit, seuils): EtatDepot` : résultat discriminé par `type` (`enStase`, `inactif` portant `dernierCommitLe` et `joursDepuisDernierCommit`, `aucun`), selon l'ordre de priorité de RG-069.
 
-Les deux écrans ne retiennent que des audits réguliers (`auditRetenu` de l'écran Obsolescence, `DernierAuditRegulierUtils` pour la Synthèse des audits, RG-046) : la date de l'audit est donc toujours un horodatage complet. C'est `dernierCommitLe` qui peut être soit une date calendaire `AAAA-MM-JJ` (cas du jeu d'exemple `exemple-donnees.json` et du bouchon), soit un horodatage complet. Le calcul de l'écart compare des jours civils, sans jamais passer par `new Date('AAAA-MM-JJ')` : convention proposée, le jour civil d'un horodatage est son jour UTC (`slice(0, 10)`, convention déjà employée par l'écran Obsolescence pour la date de l'audit), puis l'écart est calculé sur des triplets `Date.UTC`, en réutilisant si possible `DateCalendaireUtils.joursEcoules`. La date affichée dans l'infobulle est mise en forme par `DateCalendaireUtils.formaterFr` après extraction du jour civil.
+Les deux écrans ne retiennent que des audits réguliers (`auditRetenu` de l'écran Obsolescence, `DernierAuditRegulierUtils` pour la Synthèse des audits, RG-046) : la date de l'audit est donc toujours un horodatage complet. C'est `dernierCommitLe` qui peut être soit une date calendaire `AAAA-MM-JJ` (cas du jeu d'exemple `exemple-donnees.json` et du bouchon), soit un horodatage complet. Le calcul de l'écart compare des jours civils, sans jamais passer par `new Date('AAAA-MM-JJ')` : convention retenue (validée le 2026-12-07), le jour civil d'un horodatage est son jour UTC (`slice(0, 10)`, convention déjà employée par l'écran Obsolescence pour la date de l'audit), puis l'écart est calculé sur des triplets `Date.UTC`, en réutilisant si possible `DateCalendaireUtils.joursEcoules`. La date affichée dans l'infobulle est mise en forme par `DateCalendaireUtils.formaterFr` après extraction du jour civil.
 
 ## 6. Composant d'icône
 
 Nouveau composant de présentation `SqmIconeEtatDepotComponent` (`src/app/composants/icone-etat-depot/`), sur le patron de `SqmIconeLangageComponent` et `SqmIconeAuthentificationComponent` : entrée `variante` (`sommeil` | `inactif`), entrée `taille`, libellé accessible et infobulle optionnelle. Ces deux composants rendent un `<img>` pointant vers un fichier SVG local (`public/langages/`, `public/authentification/`), avec repli textuel en cas d'échec de chargement ; aucun SVG en ligne n'existe dans `src/app`.
 
-Mode de rendu proposé (décision arbitraire à valider, §14) : deux pictogrammes maison `public/etat-depot/sommeil.svg` et `public/etat-depot/inactif.svg`, rendus en `<img>` avec repli textuel, sur le patron existant, compatible avec la CSP stricte. L'alternative, un SVG en ligne dans le gabarit, serait un écart assumé à ce patron.
+Mode de rendu retenu (validé par l'utilisateur le 2026-12-07) : deux pictogrammes maison `public/etat-depot/sommeil.svg` et `public/etat-depot/inactif.svg`, rendus en `<img>` avec repli textuel, sur le patron existant, compatible avec la CSP stricte. L'alternative, un SVG en ligne dans le gabarit, serait un écart assumé à ce patron.
 
 Le composant est réutilisé dans le libellé du bouton de masquage, où ses icônes et la coche sont décoratives (`aria-hidden`) : le nom accessible du bouton est fixé explicitement (`aria-label` « Masquer les dépôts inactifs et les projets en stase »), l'état étant porté par `aria-pressed`. Même principe pour la coche du bouton « Top 10 ».
 
@@ -170,7 +170,7 @@ Aucun impact sur le modèle : pas de champ persisté, pas de modification de `VE
 
 ## 14. Points restant ouverts
 
-1. Priorité MoSCoW de US-069 à confirmer.
-2. Mode de rendu des icônes (§6) : pictogrammes maison `public/etat-depot/*.svg` en `<img>` (proposé) ou SVG en ligne ; dessin des deux pictogrammes à valider.
-3. Convention de jour civil d'un horodatage (jour UTC, §5) à confirmer au développement.
-4. Capture `docs/assets/captures/obsolescence.png` (et celle de la Synthèse des audits) du guide utilisateur à régénérer manuellement, les nouvelles icônes modifiant l'aspect par défaut des deux écrans.
+Arbitrés par l'utilisateur le 2026-12-07 : priorité Should have de US-069 ; pictogrammes maison `public/etat-depot/*.svg` rendus en `<img>` (§6) ; jour civil UTC d'un horodatage (§5). Restent ouverts :
+
+1. Dessin des deux pictogrammes, à valider sur rendu.
+2. Capture `docs/assets/captures/obsolescence.png` (et celle de la Synthèse des audits) du guide utilisateur à régénérer manuellement, les nouvelles icônes modifiant l'aspect par défaut des deux écrans.
