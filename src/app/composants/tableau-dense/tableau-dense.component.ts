@@ -38,6 +38,8 @@ import { SqmBadgeComponent } from '../badge/badge.component';
 import { SqmExplicationJugementComponent } from '../explication-jugement/explication-jugement.component';
 import type { CleExplicationJugement } from '../explication-jugement/explication-jugement.component';
 import { SqmPastilleEnStaseComponent } from '../pastille-en-stase/pastille-en-stase.component';
+import { SqmIconeEtatDepotComponent } from '../icone-etat-depot/icone-etat-depot.component';
+import type { VarianteIconeEtatDepot } from '../icone-etat-depot/icone-etat-depot.component';
 import type { Couleur } from '../../services/sansetat/jugement/seuils-couleur.utils';
 
 /**
@@ -49,7 +51,14 @@ export type SegmentCelluleTableauDense =
   | { readonly type: 'texte'; readonly valeur: string }
   | { readonly type: 'texteCouleur'; readonly valeur: string; readonly couleur: Couleur }
   | { readonly type: 'badge'; readonly libelle: string; readonly couleur: Couleur }
-  | { readonly type: 'icone'; readonly symbole: string; readonly titre: string };
+  | { readonly type: 'icone'; readonly symbole: string; readonly titre: string }
+  // Icône d'état du dépôt (US-069, RG-069, plan_24), restituée par le composant transverse dédié : la variante est
+  // calculée par l'écran appelant, ce composant n'en connaît pas la règle.
+  | {
+      readonly type: 'etatDepot';
+      readonly variante: VarianteIconeEtatDepot;
+      readonly titre: string | undefined;
+    };
 
 /**
  * Contenu calculé d'une cellule de tableau dense (cf. {@link SegmentCelluleTableauDense}).
@@ -125,7 +134,12 @@ type SensTri = 'asc' | 'desc';
  */
 @Component({
   selector: 'app-tableau-dense',
-  imports: [SqmBadgeComponent, SqmExplicationJugementComponent, SqmPastilleEnStaseComponent],
+  imports: [
+    SqmBadgeComponent,
+    SqmExplicationJugementComponent,
+    SqmPastilleEnStaseComponent,
+    SqmIconeEtatDepotComponent,
+  ],
   templateUrl: './tableau-dense.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './tableau-dense.component.scss',

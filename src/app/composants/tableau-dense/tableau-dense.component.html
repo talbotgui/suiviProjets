@@ -120,6 +120,13 @@
                       >{{ segment.symbole }}</span
                     >
                   }
+                  @case ('etatDepot') {
+                    <app-icone-etat-depot
+                      [variante]="segment.variante"
+                      [infobulle]="segment.titre"
+                      taille="sm"
+                    />
+                  }
                 }
               }
             </td>

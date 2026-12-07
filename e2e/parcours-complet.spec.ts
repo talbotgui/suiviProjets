@@ -1049,6 +1049,12 @@ test('parcours complet — tous les écrans de l’application', async ({ page }
     await expect(ligneB2).toHaveClass(/tableau-dense__ligne--grisee/);
     await expect(ligneB2).toHaveClass(/tableau-dense__ligne--en-stase/);
     await expect(ligneB2.locator('.pastille-en-stase')).toBeVisible();
+    // US-069/RG-069 (plan_24) : icône « sommeil » à gauche du nom, en plus de la pastille, y compris jamais audité.
+    await expect(ligneB2.locator('app-icone-etat-depot img')).toHaveAttribute(
+      'src',
+      'etat-depot/sommeil.svg',
+    );
+    await expect(ligneB1.locator('app-icone-etat-depot')).toHaveCount(0);
 
     // Journal des modifications : une entrée récapitulative unique (RG-023), sur le modèle de la purge existante.
     await page.locator('#shell-lien-parametrage').click();

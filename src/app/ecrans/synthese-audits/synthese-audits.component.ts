@@ -94,6 +94,7 @@ import type {
 import { AgregationThemeFicheProjetUtils } from '../../services/sansetat/jugement/agregation-theme-fiche-projet.utils';
 import { BadgeAuditAncienUtils } from '../../services/sansetat/jugement/badge-audit-ancien.utils';
 import { DateCalendaireUtils } from '../../services/sansetat/jugement/date-calendaire.utils';
+import { EtatDepotUtils, type EtatDepot } from '../../services/sansetat/jugement/etat-depot.utils';
 import { DernierAuditRegulierUtils } from '../../services/sansetat/jugement/dernier-audit-regulier.utils';
 import { BadgeSonarKoUtils } from '../../services/sansetat/jugement/badge-sonar-ko.utils';
 import { ClasseTailleUtils } from '../../services/sansetat/jugement/classe-taille.utils';
@@ -244,6 +245,12 @@ interface LigneSyntheseAudit {
    * distincts du grisage « jamais audité » ({@link jamaisAudite}) et du grisage cellule SONAR_KO.
    */
   readonly enStase: boolean;
+  /**
+   * État du dépôt (US-069, RG-069, plan_24) : icône « sommeil » (projet en stase, prioritaire) ou « tête de mort »
+   * (dernier commit ancien d'au moins `mourantJours` jours à la date du dernier audit régulier) à gauche du nom,
+   * en plus de la pastille « en stase » ; indépendant de l'étiquette {@link vitalite}, calculée à la date du jour.
+   */
+  readonly etatDepot: EtatDepot;
   /** Couverture de tests, absente si non calculable ou {@link pasDeSonar}. */
   readonly couverture: EtiquetteCouleur | undefined;
   /** Notes A–E des quatre axes Sonar (fiabilité, sécurité, maintenabilité, revue sécurité), vide si non calculable. */
@@ -904,7 +911,27 @@ export class SqmSyntheseAuditsComponent {
    * @returns La cellule calculée.
    */
   private extraireCelluleProjet(ligne: LigneSyntheseAudit): CelluleTableauDense {
-    const segments: SegmentCelluleTableauDense[] = [{ type: 'texte', valeur: ligne.nomProjet }];
+    const segments: SegmentCelluleTableauDense[] = [];
+    // RG-069 : icône d'état du dépôt à gauche du nom (après la pastille « en stase » éventuelle, rendue par le
+    // tableau dense en tête de la colonne fixe).
+    switch (ligne.etatDepot.type) {
+      case 'enStase':
+        segments.push({ type: 'etatDepot', variante: 'sommeil', titre: undefined });
+        break;
+      case 'inactif':
+        segments.push({
+          type: 'etatDepot',
+          variante: 'inactif',
+          titre: EtatDepotUtils.libelleDernierCommit(
+            ligne.etatDepot.dernierCommitLe,
+            ligne.etatDepot.joursDepuisDernierCommit,
+          ),
+        });
+        break;
+      case 'aucun':
+        break;
+    }
+    segments.push({ type: 'texte', valeur: ligne.nomProjet });
     if (ligne.auditAncien) {
       segments.push({ type: 'badge', libelle: 'AUDIT ANCIEN', couleur: 'orange' });
     }
@@ -1189,6 +1216,7 @@ export class SqmSyntheseAuditsComponent {
         pasDeSonar: true,
         sonarKo: false,
         enStase: projet.enStase,
+        etatDepot: EtatDepotUtils.calculer(projet.enStase, undefined, undefined, seuils.vitalite),
         couverture: undefined,
         notes: [],
         violationBloquant: undefined,
@@ -1235,6 +1263,15 @@ export class SqmSyntheseAuditsComponent {
       jamaisAudite: false,
       campagneEnEchec,
       enStase: projet.enStase,
+      // RG-069 : date du dernier commit la plus récente entre toutes les sources GitLab, mesurée à la date du dernier
+      // audit régulier ; l'étiquette `vitalite` ci-dessous reste, elle, calculée à la date du jour sur le premier
+      // constat (divergence acceptée, plan_24 décision 13).
+      etatDepot: EtatDepotUtils.calculer(
+        projet.enStase,
+        EtatDepotUtils.dateDernierCommit(resultats),
+        dernierAudit.date,
+        seuils.vitalite,
+      ),
       auditAncien: BadgeAuditAncienUtils.calculerAuditAncien(
         dernierAudit.date,
         ancienJours,

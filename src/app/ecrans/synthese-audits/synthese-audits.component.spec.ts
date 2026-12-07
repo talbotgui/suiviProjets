@@ -1114,6 +1114,118 @@ describe('SqmSyntheseAuditsComponent', () => {
     );
   });
 
+  describe('icônes d’état du dépôt (US-069, RG-069, plan_24)', () => {
+    /**
+     * Construit une racine à un seul groupe portant les projets fournis.
+     * @param projets - Projets du groupe.
+     * @returns La racine de test.
+     */
+    function racineAvecProjets(projets: readonly Projet[]): DonneesRacine {
+      return DonneesDeTest.racine([
+        {
+          id: 'groupe-1',
+          nom: 'Groupe',
+          description: '',
+          instances: [],
+          membresConnus: [],
+          annotations: [],
+          indicateursDesactives: [],
+          projets,
+        },
+      ]);
+    }
+
+    /**
+     * Retrouve la ligne rendue d'un projet par son nom.
+     * @param element - Élément racine rendu.
+     * @param nomProjet - Nom du projet.
+     * @returns La ligne, ou `undefined`.
+     */
+    function ligneDe(element: HTMLElement, nomProjet: string): Element | undefined {
+      return Array.from(element.querySelectorAll('tbody tr')).find((candidat) =>
+        candidat.textContent?.includes(nomProjet),
+      );
+    }
+
+    it('affiche « tête de mort » à gauche du nom d’un dépôt inactif à la date du dernier audit', () => {
+      const audit = DonneesDeTest.auditComplet({
+        date: DonneesDeTest.ilYA(-1),
+        dernierCommitLe: DonneesDeTest.ilYA(-200),
+      });
+      const element = DomTestUtils.obtenirElementNatif(
+        creerFixture(racineAvecProjets([DonneesDeTest.projet('p1', 'Projet Inactif', [audit])])),
+      );
+
+      const cellule = ligneDe(element, 'Projet Inactif')?.querySelector('td');
+      const image = cellule?.querySelector('app-icone-etat-depot img');
+      expect(image?.getAttribute('src')).toBe('etat-depot/inactif.svg');
+      expect(image?.getAttribute('alt')).toBe('Dépôt inactif');
+      expect(image?.getAttribute('title')).toMatch(
+        /^Dernier commit : \d{2}\/\d{2}\/\d{4} \(il y a 199 j\)$/,
+      );
+      // L'icône précède le nom du projet dans la cellule.
+      const enfants = Array.from(cellule?.children ?? []);
+      expect(enfants.findIndex((enfant) => enfant.tagName === 'APP-ICONE-ETAT-DEPOT')).toBeLessThan(
+        enfants.findIndex((enfant) => enfant.textContent?.trim() === 'Projet Inactif'),
+      );
+    });
+
+    it('affiche « sommeil » et conserve la pastille pour un projet en stase, sans tête de mort', () => {
+      const audit = DonneesDeTest.auditComplet({
+        date: DonneesDeTest.ilYA(-1),
+        dernierCommitLe: DonneesDeTest.ilYA(-900),
+      });
+      const element = DomTestUtils.obtenirElementNatif(
+        creerFixture(
+          racineAvecProjets([DonneesDeTest.projet('p1', 'Projet Stase', [audit], false, true)]),
+        ),
+      );
+
+      const ligne = ligneDe(element, 'Projet Stase');
+      expect(ligne?.querySelector('.pastille-en-stase')).not.toBeNull();
+      const images = Array.from(ligne?.querySelectorAll('app-icone-etat-depot img') ?? []);
+      expect(images.map((image) => image.getAttribute('src'))).toEqual(['etat-depot/sommeil.svg']);
+    });
+
+    it('affiche « sommeil » pour un projet en stase jamais audité', () => {
+      const element = DomTestUtils.obtenirElementNatif(
+        creerFixture(
+          racineAvecProjets([DonneesDeTest.projet('p1', 'Stase Vide', [], false, true)]),
+        ),
+      );
+
+      expect(
+        ligneDe(element, 'Stase Vide')
+          ?.querySelector('app-icone-etat-depot img')
+          ?.getAttribute('src'),
+      ).toBe('etat-depot/sommeil.svg');
+    });
+
+    it('mesure l’icône à la date du dernier audit, l’étiquette de vitalité restant calculée à la date du jour', () => {
+      // Dernier commit 5 jours avant un audit vieux de 400 jours : aucune icône, mais étiquette « Mort » (405 j).
+      const audit = DonneesDeTest.auditComplet({
+        date: DonneesDeTest.ilYA(-400),
+        dernierCommitLe: DonneesDeTest.ilYA(-405),
+      });
+      const element = DomTestUtils.obtenirElementNatif(
+        creerFixture(racineAvecProjets([DonneesDeTest.projet('p1', 'Projet Ancien', [audit])])),
+      );
+
+      const ligne = ligneDe(element, 'Projet Ancien');
+      expect(ligne?.querySelector('app-icone-etat-depot')).toBeNull();
+      expect(ligne?.textContent).toContain('Mort ·');
+    });
+
+    it('n’affiche aucune icône pour un projet actif', () => {
+      const audit = DonneesDeTest.auditComplet({ date: DonneesDeTest.ilYA(-1) });
+      const element = DomTestUtils.obtenirElementNatif(
+        creerFixture(racineAvecProjets([DonneesDeTest.projet('p1', 'Projet Actif', [audit])])),
+      );
+
+      expect(ligneDe(element, 'Projet Actif')?.querySelector('app-icone-etat-depot')).toBeNull();
+    });
+  });
+
   describe('vues enregistrées (US-028, RG-027, Phase 9 incrément 2)', () => {
     it('applique la sélection groupe/projet portée par une vue choisie (RG-027 amendée)', () => {
       const fixture = creerFixture(DonneesDeTest.racine([]));
