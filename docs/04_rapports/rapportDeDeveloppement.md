@@ -4500,7 +4500,12 @@ Développement assisté par l'IA (Claude Code). Besoin reformulé puis validé p
 - `09_maquettes.md` : ordre pastille → icône → nom dans la Synthèse des audits.
 - `plan_24_etatDepotObsolescence.md` : statut, convention de jour civil précisée, marqueurs « (fait) ».
 - Jeu de démonstration du bouchon vérifié sans modification (plan_24 §10) : « Référentiel Tiers » est inactif (audit du 2026-06-05, dernier commit du 2024-11-03) et « Mobile Nova » est en stase.
-- Les captures `docs/assets/captures/obsolescence.png` et `synthese-audits.png` ne sont pas régénérées : ce script Playwright local n'est pas versionné.
+- Captures `docs/assets/captures/obsolescence.png` et `synthese-audits.png` régénérées à la demande de l'utilisateur, après la relecture :
+  - méthode : script Playwright local non versionné, contre `ng serve` alimenté par le jeu de démonstration du bouchon, fenêtre de 1720 × 900 comme les captures existantes, écran par défaut ;
+  - credentials fictifs saisis au préalable pour retirer le bandeau « Aucun credential mémorisé », sans appel réseau ;
+  - polices installées dans le conteneur avec l'accord de l'utilisateur, pour un rendu fidèle des emojis et symboles de l'interface : `fonts-noto-color-emoji`, `fonts-liberation`, `fonts-freefont-ttf` ;
+  - contrôle visuel des pictogrammes ainsi réalisé : tête de mort sur « Référentiel Tiers », lune sur « Mobile Nova », boutons homogènes ;
+  - les 22 autres captures du guide montrent encore l'interface antérieure au plan_16 (sélecteur de projets, vues enregistrées), hors périmètre de cette étape.
 
 **Décisions arbitraires à valider par un humain** :
 
@@ -4520,7 +4525,7 @@ Développement assisté par l'IA (Claude Code). Besoin reformulé puis validé p
 - `npm run typecheck` propre ; ESLint et Prettier propres sur les fichiers modifiés ; `npx ng build` propre.
 - `npx jest --coverage` (avant relecture) — **126 suites, 1962 tests, 0 échec**. `etat-depot.utils.ts`, `date-calendaire.utils.ts` et `icone-etat-depot.component.ts` sont à 100 %. Le seuil de branches reste non atteint sur `facade-commits-membres.service.ts` (50 % pour 80 %), comme déjà relevé à l'Étape 46, sans lien avec cette étape.
 - `npm run test:e2e` : parcours complet passé.
-- Le rendu visuel réel des pictogrammes n'a pas été contrôlé sur capture : la commande de capture a été refusée lors de cette session. Ce contrôle reste à faire par un humain sous `npm start`.
+- Rendu visuel des pictogrammes contrôlé sur les captures régénérées (cf. incrément 5).
 
 ### Relecture isolée (sous-agent dédié, sans accès au raisonnement du Codeur)
 
@@ -4539,4 +4544,4 @@ Relecture des trois commits de code et de la documentation contre RG-069, plan_2
 
 Après corrections : `npx jest` — **126 suites, 1966 tests, 0 échec** ; `npm run typecheck`, ESLint et Prettier propres ; `npm run test:e2e` — parcours complet passé.
 
-**Validation humaine explicite de cette étape requise**, notamment sur les décisions arbitraires et le contrôle visuel ci-dessus.
+**Validation humaine explicite de cette étape requise**, notamment sur les décisions arbitraires ci-dessus.

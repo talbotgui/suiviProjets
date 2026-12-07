@@ -173,4 +173,4 @@ Aucun impact sur le modèle : pas de champ persisté, pas de modification de `VE
 Arbitrés par l'utilisateur le 2026-12-07 : priorité Should have de US-069 ; pictogrammes maison `public/etat-depot/*.svg` rendus en `<img>` (§6) ; jour civil UTC d'un horodatage (§5). Restent ouverts :
 
 1. Dessin des deux pictogrammes, à valider sur rendu.
-2. Capture `docs/assets/captures/obsolescence.png` (et celle de la Synthèse des audits) du guide utilisateur à régénérer manuellement, les nouvelles icônes modifiant l'aspect par défaut des deux écrans.
+2. Captures `docs/assets/captures/obsolescence.png` et `synthese-audits.png` régénérées le 2026-12-07 (cf. Étape 47 du rapport de développement) ; les autres captures du guide montrent encore l'interface antérieure au plan_16 (sélecteur de projets, vues enregistrées), hors périmètre de ce plan.
