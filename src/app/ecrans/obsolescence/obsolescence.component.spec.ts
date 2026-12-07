@@ -1316,6 +1316,60 @@ describe('SqmObsolescenceComponent', () => {
       expect(valeurs).toEqual([10, 9, 8, 7, 6, 5, 4, 3, 2, 1]);
     });
 
+    it('conserve les ex æquo au rang 10 du Top 10 calculé après le masquage', () => {
+      // 13 projets : le plus en retard (score 20) est inactif ; parmi les 12 visibles, les scores 10..2 puis trois
+      // projets au score 1 : le Top 10 retient 9 + 3 = 12 projets (ex æquo au rang 10 inclus).
+      const scores = [20, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 1, 1];
+      const racine = DonneesDeTest.racine(
+        scores.map((score, index) => {
+          const id = index.toString().padStart(2, '0');
+          const dernierCommit = index === 0 ? '2020-01-01' : '2026-05-30';
+          return DonneesDeTest.groupe(`g${id}`, `Groupe${id}`, `p${id}`, `Projet${id}`, [
+            auditAvecVitalite('2026-06-01T10:00:00Z', [dernierCommit], String(21 - score)),
+          ]);
+        }),
+      );
+      const composant = creer(racine).componentInstance;
+
+      composant.basculerMasquageEtatDepot();
+      composant.basculerTopDix();
+
+      expect(composant.tuiles()).toHaveLength(12);
+      expect(composant.tuiles().map((t) => t.nomProjet)).not.toContain('Projet00');
+      expect(composant.total()).toBe(12);
+    });
+
+    it('recalcule les médianes du bandeau sur les seuls projets restés visibles après masquage', () => {
+      // Retards cat-exec : Actif 4, Inactif 13, EnStase 13, SansVitalite 4 -> médiane différente de 4 avant masquage,
+      // égale à 4 après (seuls Actif et SansVitalite restent visibles).
+      const racine = DonneesDeTest.racine([
+        DonneesDeTest.groupe('g1', 'Groupe 1', 'p1', 'Actif', [
+          auditAvecVitalite('2026-06-01T10:00:00Z', ['2026-05-20'], '17'),
+        ]),
+        DonneesDeTest.groupe('g2', 'Groupe 2', 'p2', 'Inactif', [
+          auditAvecVitalite('2026-06-01T10:00:00Z', ['2025-11-13'], '8'),
+        ]),
+        DonneesDeTest.groupe(
+          'g3',
+          'Groupe 3',
+          'p3',
+          'EnStase',
+          [auditAvecVitalite('2026-06-01T10:00:00Z', ['2026-05-30'], '8')],
+          true,
+        ),
+        DonneesDeTest.groupe('g4', 'Groupe 4', 'p4', 'SansVitalite', [
+          auditAvecVitalite('2026-06-01T10:00:00Z', [], '17'),
+        ]),
+      ]);
+      const composant = creer(racine).componentInstance;
+      const medianeAvant = composant.medianeParCategorie().get('cat-exec');
+
+      composant.basculerMasquageEtatDepot();
+
+      expect(medianeAvant).not.toBe(4);
+      expect(composant.medianeParCategorie().get('cat-exec')).toBe(4);
+    });
+
     it('marque le bouton « Top 10 » d’une coche à l’état actif, au style du bouton d’export PNG', () => {
       const fixture = creer(racineQuatreEtats());
       const element = DomTestUtils.obtenirElementNatif(fixture);

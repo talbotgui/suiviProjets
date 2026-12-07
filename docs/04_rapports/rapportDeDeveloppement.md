@@ -4459,3 +4459,84 @@ Vérifications : Jest ciblé — 86 tests, 0 échec ; `npm run typecheck`, ESLin
 Relecture isolée (sous-agent dédié) : aucune anomalie bloquante ni majeure ; huit constats mineurs. Corrigés : commentaire d'en-tête du composant et titre d'un test restés sur l'ancien affichage, `13_conceptionDetaillee.md` complété de `extraireArtefact`, note de renvoi dans `plan_23`, guide utilisateur précisé (forme courte sur la tuile), décisions arbitraires ci-dessus complétées (tri apparent, placement de la fonction) et présente demande de validation. Le tri apparent est conservé en l'état comme limite assumée.
 
 **Validation humaine explicite de cet ajustement requise**, notamment sur les décisions arbitraires ci-dessus.
+
+## Étape 47 — plan_24 : icônes d'état du dépôt et masquage sur les écrans Obsolescence et Synthèse des audits (US-069 / RG-069)
+
+Développement assisté par l'IA (Claude Code). Besoin reformulé puis validé par l'utilisateur le 2026-12-07 en plusieurs échanges, consolidé dans [plan_24_etatDepotObsolescence.md](../03_plan/plan_24_etatDepotObsolescence.md). La documentation de spécification (US-069, RG-069, RG-065 modifiée) a été relue par un sous-agent dédié puis commitée avant le développement. L'utilisateur a ensuite arbitré les points ouverts : priorité Should have, pictogrammes SVG maison rendus en `<img>`, jour civil UTC. Il a demandé d'enchaîner le développement, chaque incrément étant compilé et testé avant le suivant.
+
+**Incrément 2 — Moteur de jugement et composant d'icône.**
+
+- `EtatDepotUtils` (`services/sansetat/jugement/etat-depot.utils.ts`, fonctions pures) :
+  - `dateDernierCommit` : date la plus récente des constats `gitlab.vitalite` ;
+  - `calculer` : priorité stase, puis inactif si l'ancienneté atteint `mourantJours` (`>=`), ancienneté négative ramenée à 0, aucun état sans date, sans audit ou avec seuil illisible ;
+  - `libelleDernierCommit` : texte de l'infobulle.
+- `DateCalendaireUtils.jourCivil`/`ecartJours` : écart en jours civils UTC, indépendant du fuseau du poste. Une date calendaire est traitée par chaîne ; un horodatage à fuseau est ramené à son jour UTC (correction issue de la relecture, cf. ci-dessous). L'écart est calculé sur `Date.UTC`.
+- `SqmIconeEtatDepotComponent` : `<img>` vers `public/etat-depot/{sommeil,inactif}.svg`, sur le patron de `SqmIconeAuthentificationComponent`, avec repli textuel et variante décorative.
+- Pictogrammes maison : croissant de lune violet et « zz » ; tête de mort gris anthracite.
+
+**Incrément 3 — Écran Obsolescence.**
+
+- `obsolescence.component.ts` :
+  - champ `etatDepot` calculé à la date de l'audit retenu ;
+  - signal local `masquageEtatDepotActif` et `computed` privé `projetsAffichesApresMasquage`, inséré entre `projetsAffiches` et `projetsAffichesOuTop` : le Top 10 se calcule après le masquage ;
+  - champ `infobulleEtatDepot` et ligne « Dernier commit… » dans l'infobulle de la tuile.
+- Gabarit :
+  - icône en tête de `.obsolescence__ligne-nom` ;
+  - nouveau bouton `#obsolescence-bouton-masquer-etat-depot`, nom accessible « Masquer les dépôts inactifs et les projets en stase », icônes décoratives ;
+  - boutons « Top 10 » et « Masquer… » en `bouton bouton--marque`, coche décorative à l'état actif. La classe `.obsolescence__bouton-top10--actif` est retirée.
+- 11 tests de composant ajoutés (dont 2 après relecture : ex æquo du Top 10 après masquage, médianes après masquage). Parcours E2E (étape 19f) : icône « sommeil » du projet en stase, masquage puis réaffichage.
+
+**Incrément 4 — Synthèse des audits.**
+
+- Nouveau segment `etatDepot` de `SqmTableauDenseComponent`, rendu par le composant d'icône.
+- `synthese-audits.component.ts` : champ `etatDepot` calculé à la date du dernier audit régulier (stase seule pour un projet jamais audité). Le segment est placé en tête de la cellule Projet, après la pastille « en stase », qui est conservée. L'étiquette de vitalité est inchangée.
+- 5 tests de composant ajoutés, dont un qui vérifie la divergence assumée entre icône et étiquette de vitalité. Parcours E2E (étape 22b) : icône « sommeil » sur une ligne en stase jamais auditée.
+
+**Incrément 5 — Documentation de développement.**
+
+- `13_conceptionDetaillee.md` : `EtatDepotUtils`, `SqmIconeEtatDepotComponent`, segment `etatDepot`, ordre masquage → Top 10.
+- `20_guideUtilisateur.md` : ajout de RG-069.
+- `guide-utilisateur.md` (site documentaire) : icônes et masquage dans les sections Synthèse des audits, Obsolescence et Projets.
+- `09_maquettes.md` : ordre pastille → icône → nom dans la Synthèse des audits.
+- `plan_24_etatDepotObsolescence.md` : statut, convention de jour civil précisée, marqueurs « (fait) ».
+- Jeu de démonstration du bouchon vérifié sans modification (plan_24 §10) : « Référentiel Tiers » est inactif (audit du 2026-06-05, dernier commit du 2024-11-03) et « Mobile Nova » est en stase.
+- Les captures `docs/assets/captures/obsolescence.png` et `synthese-audits.png` ne sont pas régénérées : ce script Playwright local n'est pas versionné.
+
+**Décisions arbitraires à valider par un humain** :
+
+- dessin et couleurs des deux pictogrammes (`public/etat-depot/`), puces de repli `zz` et `☠` ;
+- ordre des boutons « Masquer… », « Top 10 », « Exporter en PNG » ;
+- dans la Synthèse des audits, ordre pastille « en stase » → icône → nom ;
+- coche rendue par le caractère `✓`, sans style dédié ;
+- libellé du bouton composé de texte et d'icônes (« Masquer les », tête de mort, « et », sommeil), le nom accessible étant porté par `aria-label` ;
+- la coche ajoutée à l'état actif élargit le bouton et décale légèrement les boutons voisins (aucune place réservée) ;
+- dans la Synthèse des audits, une ligne en stase est annoncée deux fois par un lecteur d'écran (pastille « en stase » et `alt` « Projet en stase » de l'icône), conséquence assumée de la décision 14 ;
+- le parcours E2E n'exerce que l'icône « sommeil » : il part d'un fichier neuf sans dépôt inactif, la tête de mort étant couverte par les tests Jest ;
+- les fichiers `.html`, `.scss` et `.svg` du composant d'icône ne portent pas de mention d'origine IA, comme le précédent `icone-authentification` (mention dans le `.ts`, le `LISEZ-MOI.txt` et les commits).
+
+**Vérification** :
+
+- Préalables : `npm ci` (dépendances absentes de l'environnement) et installation du navigateur Playwright Chromium.
+- `npm run typecheck` propre ; ESLint et Prettier propres sur les fichiers modifiés ; `npx ng build` propre.
+- `npx jest --coverage` (avant relecture) — **126 suites, 1962 tests, 0 échec**. `etat-depot.utils.ts`, `date-calendaire.utils.ts` et `icone-etat-depot.component.ts` sont à 100 %. Le seuil de branches reste non atteint sur `facade-commits-membres.service.ts` (50 % pour 80 %), comme déjà relevé à l'Étape 46, sans lien avec cette étape.
+- `npm run test:e2e` : parcours complet passé.
+- Le rendu visuel réel des pictogrammes n'a pas été contrôlé sur capture : la commande de capture a été refusée lors de cette session. Ce contrôle reste à faire par un humain sous `npm start`.
+
+### Relecture isolée (sous-agent dédié, sans accès au raisonnement du Codeur)
+
+Relecture des trois commits de code et de la documentation contre RG-069, plan_24 et les normes, par lecture directe du code. Le relecteur a rejoué Jest (ciblé et complet), `typecheck`, ESLint et Prettier. Il n'a relevé **aucune anomalie bloquante ni majeure** ; quatre constats mineurs et six remarques, traités comme suit :
+
+1. Mineur — `jourCivil` prenait les dix premiers caractères de la chaîne : pour un `committed_date` GitLab portant le décalage du committeur (RFC 3339), c'était son jour local et non son jour UTC, d'où un écart possible d'un jour au seuil et dans l'infobulle. Corrigé : un horodatage à fuseau est ramené à son instant UTC (`Date.parse`, permis pour un horodatage complet), comme `tronquer_date_utc` côté natif ; un horodatage sans fuseau est jugé illisible ; tests à décalage `+02:00`/`-03:00` franchissant minuit ajoutés.
+2. Mineur — tests prévus au plan absents (ex æquo du Top 10 après masquage, médianes après masquage) : ajoutés.
+3. Mineur — JSDoc de `projetsAffichesOuTop` restée sur `projetsAffiches` : corrigée.
+4. Mineur — « 180 jours par défaut » inexact pour un fichier neuf (aucun seuil de vitalité défini) : guide reformulé.
+5. Ordre pastille → icône reporté dans `09_maquettes.md` ; statut de plan_24 mis à jour.
+6. Liste des fichiers de l'incrément 5 complétée (plan_24, maquettes) et vérification du bouchon tracée.
+7. E2E sans tête de mort : écart accepté, ajouté aux décisions à valider.
+8. Coche élargissant le bouton : ajoutée aux décisions à valider, non corrigée.
+9. Double annonce en Synthèse : ajoutée aux décisions à valider, non corrigée.
+10. Faute « mirroir » corrigée ; « zz » de `sommeil.svg` vectorisés en `<path>` (rendu indépendant des polices du poste) ; absence de mention IA dans les `.html`/`.scss`/`.svg` ajoutée aux décisions à valider.
+
+Après corrections : `npx jest` — **126 suites, 1966 tests, 0 échec** ; `npm run typecheck`, ESLint et Prettier propres ; `npm run test:e2e` — parcours complet passé.
+
+**Validation humaine explicite de cette étape requise**, notamment sur les décisions arbitraires et le contrôle visuel ci-dessus.

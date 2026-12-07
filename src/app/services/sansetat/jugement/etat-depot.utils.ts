@@ -16,7 +16,7 @@ import type { LectureDefensive, SeuilsVitalite } from './parametres-jugement.uti
 
 /**
  * Forme minimale d'un résultat d'audit consommée par ce module : discriminant `type` et, pour `gitlab.vitalite`,
- * la date du dernier commit (mirroir structurel de `Resultat`, non importable ici, cf. commentaire d'en-tête).
+ * la date du dernier commit (miroir structurel de `Resultat`, non importable ici, cf. commentaire d'en-tête).
  */
 interface ResultatMinimal {
   /** Discriminant du résultat (ex. `gitlab.vitalite`). */

@@ -86,9 +86,17 @@ describe('DateCalendaireUtils', () => {
       expect(DateCalendaireUtils.jourCivil('2026-09-01T23:30:00Z')).toBe('2026-09-01');
     });
 
-    it('restitue null pour une valeur illisible', () => {
+    it('ramène un horodatage à décalage à son jour UTC, y compris à travers minuit', () => {
+      expect(DateCalendaireUtils.jourCivil('2026-09-02T01:30:00.000+02:00')).toBe('2026-09-01');
+      expect(DateCalendaireUtils.jourCivil('2026-09-01T22:30:00-03:00')).toBe('2026-09-02');
+      expect(DateCalendaireUtils.jourCivil('2026-09-01T10:00+02:00')).toBe('2026-09-01');
+    });
+
+    it('restitue null pour une valeur illisible ou un horodatage sans fuseau', () => {
       expect(DateCalendaireUtils.jourCivil('01/09/2026')).toBeNull();
       expect(DateCalendaireUtils.jourCivil('')).toBeNull();
+      expect(DateCalendaireUtils.jourCivil('2026-09-01T10:00:00')).toBeNull();
+      expect(DateCalendaireUtils.jourCivil('2026-13-45T10:00:00Z')).toBeNull();
     });
   });
 

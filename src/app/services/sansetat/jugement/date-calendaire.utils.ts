@@ -18,6 +18,10 @@ const MILLISECONDES_PAR_JOUR = 24 * 60 * 60 * 1000;
 export class DateCalendaireUtils {
   private static readonly MOTIF_DATE_CALENDAIRE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
+  /** Horodatage ISO 8601 complet, fuseau obligatoire (`Z` ou `±HH:MM`), seule forme ramenée à l'UTC par `jourCivil`. */
+  private static readonly MOTIF_HORODATAGE =
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
+
   /**
    * Indique si la valeur fournie est une date calendaire ISO valide (`AAAA-MM-JJ`).
    * @param valeur - Valeur à contrôler.
@@ -71,16 +75,24 @@ export class DateCalendaireUtils {
   }
 
   /**
-   * Extrait le jour civil `AAAA-MM-JJ` d'une date calendaire ou d'un horodatage ISO 8601 complet, par simple
-   * manipulation de chaîne (les dix premiers caractères), sans construire d'objet `Date` : le jour civil d'un
-   * horodatage est donc son jour **UTC** tel qu'écrit dans la chaîne (convention arbitrée le 2026-12-07 pour
-   * RG-069, déjà employée par l'écran Obsolescence pour la date de l'audit retenu, cf. plan_24 §5).
-   * @param valeur - Date calendaire `AAAA-MM-JJ` ou horodatage ISO 8601 commençant par ce motif.
-   * @returns Le jour civil `AAAA-MM-JJ`, `null` si {@link valeur} ne commence pas par une date calendaire valide.
+   * Extrait le jour civil `AAAA-MM-JJ` d'une date calendaire ou d'un horodatage ISO 8601 complet. Une date
+   * calendaire est restituée telle quelle, sans construire d'objet `Date` (elle n'a pas d'instant). Un horodatage
+   * complet porte son propre fuseau (`Z` ou décalage, ex. `committed_date` de GitLab, RFC 3339 avec le décalage du
+   * committeur) : il est ramené à son instant puis à son jour **UTC** (convention arbitrée le 2026-12-07 pour
+   * RG-069, cf. plan_24 §5, identique à `tronquer_date_utc` du connecteur GitLab natif). Ce recours à `Date` est
+   * conforme à la règle des dates calendaires : il ne porte que sur un horodatage complet, jamais sur `AAAA-MM-JJ`.
+   * @param valeur - Date calendaire `AAAA-MM-JJ` ou horodatage ISO 8601 complet.
+   * @returns Le jour civil `AAAA-MM-JJ` (UTC pour un horodatage), `null` si {@link valeur} est illisible.
    */
   public static jourCivil(valeur: string): string | null {
-    const jour = valeur.slice(0, 10);
-    return DateCalendaireUtils.MOTIF_DATE_CALENDAIRE.test(jour) ? jour : null;
+    if (DateCalendaireUtils.MOTIF_DATE_CALENDAIRE.test(valeur)) {
+      return valeur;
+    }
+    if (!DateCalendaireUtils.MOTIF_HORODATAGE.test(valeur)) {
+      return null;
+    }
+    const instant = Date.parse(valeur);
+    return Number.isNaN(instant) ? null : new Date(instant).toISOString().slice(0, 10);
   }
 
   /**

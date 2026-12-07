@@ -72,6 +72,25 @@ describe('EtatDepotUtils (RG-069)', () => {
       });
     });
 
+    it('ramène un dernier commit horodaté avec décalage à son jour UTC (committed_date GitLab)', () => {
+      // 2026-06-05T01:00+02:00 = 2026-06-04T23:00Z : 180 jours avant le 2026-12-01, donc inactif.
+      expect(
+        EtatDepotUtils.calculer(
+          false,
+          '2026-06-05T01:00:00.000+02:00',
+          '2026-12-01T10:00:00Z',
+          SEUILS,
+        ),
+      ).toEqual({
+        type: 'inactif',
+        dernierCommitLe: '2026-06-05T01:00:00.000+02:00',
+        joursDepuisDernierCommit: 180,
+      });
+      expect(EtatDepotUtils.libelleDernierCommit('2026-06-05T01:00:00.000+02:00', 180)).toBe(
+        'Dernier commit : 04/06/2026 (il y a 180 j)',
+      );
+    });
+
     it('ramène une ancienneté négative à 0', () => {
       const seuilNul: LectureDefensive<SeuilsVitalite> = {
         type: 'valeur',

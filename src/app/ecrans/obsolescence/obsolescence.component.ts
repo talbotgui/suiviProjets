@@ -821,11 +821,12 @@ export class SqmObsolescenceComponent {
   );
 
   /**
-   * Projets affichés après application du Top 10 (RG-065), si actif : restreint {@link projetsAffiches} aux
-   * projets cumulant le plus grand retard d'obsolescence (score décroissant puis nom croissant, coupe au score du
-   * dixième projet, ex æquo inclus, scores nuls exclus — décisions 22 à 25). Le Top 10 s'applique donc toujours
-   * APRÈS les autres filtres (décision 26) et après le masquage RG-069 (plan_24) ; inactif, restitue {@link projetsAffiches} sans changement (aucune
-   * régression du tri par nom).
+   * Projets affichés après application du Top 10 (RG-065), si actif : restreint
+   * {@link projetsAffichesApresMasquage} aux projets cumulant le plus grand retard d'obsolescence (score décroissant
+   * puis nom croissant, coupe au score du dixième projet, ex æquo inclus, scores nuls exclus — décisions 22 à 25).
+   * Le Top 10 s'applique donc toujours APRÈS les autres filtres (décision 26) et après le masquage RG-069
+   * (plan_24) ; inactif, restitue {@link projetsAffichesApresMasquage} sans changement (aucune régression du tri
+   * par nom).
    */
   public readonly projetsAffichesOuTop: Signal<readonly LigneObsolescence[]> = computed(() => {
     const projetsAffiches = this.projetsAffichesApresMasquage();

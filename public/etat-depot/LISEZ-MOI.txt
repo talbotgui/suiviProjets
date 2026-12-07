@@ -6,7 +6,7 @@ localement par le composant partagé SqmIconeEtatDepotComponent
 (src/app/composants/icone-etat-depot/). Aucune ressource externe n'est chargée à
 l'exécution (CSP `img-src 'self' data:`).
 
-  sommeil.svg  projet qualifié « en stase » (violet, croissant de lune et « zz »)
+  sommeil.svg  projet qualifié « en stase » (violet, croissant de lune et « zz » vectorisés)
   inactif.svg  dépôt inactif, dernier commit ancien d'au moins mourantJours jours
                à la date de l'audit retenu (gris anthracite, tête de mort)
 

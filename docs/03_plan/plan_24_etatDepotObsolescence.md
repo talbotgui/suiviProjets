@@ -8,7 +8,7 @@ Ce document décrit une évolution de l'écran Obsolescence (apparence des bouto
 
 Comme `plan_16_navigationFiltrageEtVues.md` à `plan_23_filtreDependanceObsolescence.md`, ce fichier est une exception à la règle générale (les évolutions postérieures à la Phase 15 sont normalement tracées sous forme d'entrées « Étape N » du [rapport de développement](../04_rapports/rapportDeDeveloppement.md)).
 
-Statut : le besoin reformulé et les arbitrages du §2 ont été validés par l'utilisateur le 2026-12-07, qui a ensuite demandé la mise à jour de la documentation. Les documents normatifs de spécification (`04_casUsage.md`, `05_reglesGestion.md`, `08_arborescenceNavigation.md`, `09_maquettes.md`) ont été mis à jour dans le même incrément que ce plan ; la conception détaillée, les guides utilisateur et le rapport de développement le seront lors du développement (§9). Le développement reste soumis à une validation humaine explicite de cette étape documentaire.
+Statut : le besoin reformulé et les arbitrages du §2 ont été validés par l'utilisateur le 2026-12-07, qui a ensuite demandé la mise à jour de la documentation. Les documents normatifs de spécification (`04_casUsage.md`, `05_reglesGestion.md`, `08_arborescenceNavigation.md`, `09_maquettes.md`) ont été mis à jour dans le même incrément que ce plan ; la conception détaillée, les guides utilisateur et le rapport de développement l'ont été lors du développement (§9), tracé par l'Étape 47 du [rapport de développement](../04_rapports/rapportDeDeveloppement.md), qui reste soumise à une validation humaine explicite.
 
 Relecture : cette étape documentaire a été relue le 2026-12-07 par un sous-agent dédié, en contexte isolé, avec vérification directe du code existant. Les quatorze constats ont été intégrés. Deux constats majeurs ont été corrigés : le mode de rendu réel des icônes existantes (`<img>` vers un SVG local, et non SVG en ligne, §6), et l'audit retenu par la Synthèse des audits (dernier audit régulier, RG-046). Les autres constats ont été intégrés au plan et aux documents normatifs : date réellement susceptible d'être calendaire (`dernierCommitLe`), seconde cause de divergence entre icône et étiquette de vitalité, nom accessible du bouton de masquage, critère de US-065, descriptions des écrans, mention datée dans RG-064, traçabilité, message de grille vide, ordre des boutons.
 
@@ -97,7 +97,7 @@ Nouveau fichier `src/app/services/sansetat/jugement/etat-depot.utils.ts`, classe
 - `dateDernierCommit(resultats): string | undefined` : plus récente des dates `dernierCommitLe` des constats `gitlab.vitalite` ;
 - `calculer(enStase, dernierCommitLe, dateAudit, seuils): EtatDepot` : résultat discriminé par `type` (`enStase`, `inactif` portant `dernierCommitLe` et `joursDepuisDernierCommit`, `aucun`), selon l'ordre de priorité de RG-069.
 
-Les deux écrans ne retiennent que des audits réguliers (`auditRetenu` de l'écran Obsolescence, `DernierAuditRegulierUtils` pour la Synthèse des audits, RG-046) : la date de l'audit est donc toujours un horodatage complet. C'est `dernierCommitLe` qui peut être soit une date calendaire `AAAA-MM-JJ` (cas du jeu d'exemple `exemple-donnees.json` et du bouchon), soit un horodatage complet. Le calcul de l'écart compare des jours civils, sans jamais passer par `new Date('AAAA-MM-JJ')` : convention retenue (validée le 2026-12-07), le jour civil d'un horodatage est son jour UTC (`slice(0, 10)`, convention déjà employée par l'écran Obsolescence pour la date de l'audit), puis l'écart est calculé sur des triplets `Date.UTC`, en réutilisant si possible `DateCalendaireUtils.joursEcoules`. La date affichée dans l'infobulle est mise en forme par `DateCalendaireUtils.formaterFr` après extraction du jour civil.
+Les deux écrans ne retiennent que des audits réguliers (`auditRetenu` de l'écran Obsolescence, `DernierAuditRegulierUtils` pour la Synthèse des audits, RG-046) : la date de l'audit est donc toujours un horodatage complet. C'est `dernierCommitLe` qui peut être soit une date calendaire `AAAA-MM-JJ` (cas du jeu d'exemple `exemple-donnees.json` et du bouchon), soit un horodatage complet. Le calcul de l'écart compare des jours civils, sans jamais passer par `new Date('AAAA-MM-JJ')` : convention retenue (validée le 2026-12-07), le jour civil d'un horodatage est son jour UTC, puis l'écart est calculé sur des triplets `Date.UTC`. Précision issue de la relecture du développement : `committed_date` de GitLab porte le décalage horaire du committeur (RFC 3339), un simple `slice(0, 10)` donnerait donc son jour local ; l'horodatage est ramené à son instant UTC (`DateCalendaireUtils.jourCivil`), comme `tronquer_date_utc` du connecteur natif, une date calendaire restant traitée par chaîne. La date affichée dans l'infobulle est mise en forme par `DateCalendaireUtils.formaterFr` après extraction du jour civil.
 
 ## 6. Composant d'icône
 
@@ -137,10 +137,10 @@ Un masquage qui vide la grille fait afficher le message générique existant « 
 | `02_documentation/05_reglesGestion.md` | RG-069, modification de RG-065, mention datée de la pastille de la Synthèse des audits dans RG-064, descriptions et matrice écran → RG, traçabilité RG → US | spécification (fait) |
 | `02_documentation/08_arborescenceNavigation.md` | US-069 pour Obsolescence et Synthèse des audits | spécification (fait) |
 | `02_documentation/09_maquettes.md` | barre de filtres et grille de l'écran Obsolescence, tableau de la Synthèse des audits | spécification (fait) |
-| `02_documentation/13_conceptionDetaillee.md` | utilitaire `EtatDepotUtils`, composant `SqmIconeEtatDepotComponent` | développement |
-| `02_documentation/20_guideUtilisateur.md` | renvoi vers le guide du site, RG-069 | développement |
-| `guide-utilisateur.md` (site documentaire) | icônes et bouton de masquage (Obsolescence), icônes (Synthèse des audits) | développement |
-| `04_rapports/rapportDeDeveloppement.md` | Étape 47, décisions arbitraires listées | développement |
+| `02_documentation/13_conceptionDetaillee.md` | utilitaire `EtatDepotUtils`, composant `SqmIconeEtatDepotComponent` | développement (fait) |
+| `02_documentation/20_guideUtilisateur.md` | renvoi vers le guide du site, RG-069 | développement (fait) |
+| `guide-utilisateur.md` (site documentaire) | icônes et bouton de masquage (Obsolescence), icônes (Synthèse des audits) | développement (fait) |
+| `04_rapports/rapportDeDeveloppement.md` | Étape 47, décisions arbitraires listées | développement (fait) |
 
 ## 10. Impacts sur le modèle de données et le bouchon
 
@@ -157,10 +157,10 @@ Aucun impact sur le modèle : pas de champ persisté, pas de modification de `VE
 ## 12. Découpage en incréments
 
 1. **Spécification** : ce plan et les documents normatifs de spécification (fait).
-2. **Moteur de jugement et composant d'icône** : `EtatDepotUtils`, `SqmIconeEtatDepotComponent` et leurs tests.
-3. **Écran Obsolescence** : style des boutons, coche, icônes, masquage, tests du composant, parcours E2E.
-4. **Écran Synthèse des audits** : icônes, tests du composant, parcours E2E.
-5. **Documentation de développement** : conception détaillée, guides utilisateur, rapport de développement, puis relecture isolée par un sous-agent dédié.
+2. **Moteur de jugement et composant d'icône** : `EtatDepotUtils`, `SqmIconeEtatDepotComponent` et leurs tests (fait).
+3. **Écran Obsolescence** : style des boutons, coche, icônes, masquage, tests du composant, parcours E2E (fait, cf. Étape 47 du rapport de développement).
+4. **Écran Synthèse des audits** : icônes, tests du composant, parcours E2E (fait, cf. Étape 47 du rapport de développement).
+5. **Documentation de développement** : conception détaillée, guides utilisateur, rapport de développement, puis relecture isolée par un sous-agent dédié (fait, cf. Étape 47 du rapport de développement).
 
 ## 13. Vérification de bout en bout
 
